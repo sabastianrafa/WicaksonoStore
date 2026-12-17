@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import type { CSSProperties } from "react"
 import { useSearchParams } from "react-router-dom"
 import {
   FaSearch,
@@ -404,196 +405,148 @@ export default function CatalogPage({
     filters.minRating !== DEFAULT_FILTERS.minRating,
   ].filter(Boolean).length
 
-  /* -------------------------------------------------------
-   * RENDER
-   * ----------------------------------------------------- */
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024)
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 1024)
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
+  }, [])
+
+  const styles: Record<string, CSSProperties> = {
+    page: { boxSizing: "border-box", width: "100%", maxWidth: 1280, margin: "0 auto", padding: isMobile ? "20px 16px" : "32px 24px", color: "#1f2937" },
+    breadcrumb: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: isMobile ? 16 : 24, color: "#9ca3af", fontSize: 12 },
+    linkButton: { cursor: "pointer", border: 0, background: "transparent", padding: 0, color: "#DF401F", font: "inherit" },
+    heading: { margin: "0 0 18px", fontSize: isMobile ? "1.45rem" : "1.8rem", fontWeight: 800, color: "#1f2937" },
+    searchRow: { display: "flex", flexWrap: "wrap", gap: 10, marginBottom: isMobile ? 18 : 24 },
+    searchWrap: { position: "relative", minWidth: 200, flex: "1 1 200px" },
+    searchIcon: { position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", color: "#9ca3af", fontSize: 14, pointerEvents: "none" },
+    field: { boxSizing: "border-box", width: "100%", minHeight: 42, border: "1px solid #e5e7eb", borderRadius: 6, background: "#fff", padding: "9px 12px", color: "#111827", fontSize: 14, outline: "none" },
+    select: { minHeight: 42, width: isMobile ? "100%" : "auto", minWidth: isMobile ? undefined : 170, border: "1px solid #e5e7eb", borderRadius: 6, background: "#fff", padding: "9px 12px", fontSize: 14, color: "#111827" },
+    layout: { display: "grid", gridTemplateColumns: isMobile ? "minmax(0, 1fr)" : "250px minmax(0, 1fr)", alignItems: "start", gap: isMobile ? 18 : 24 },
+    sidebar: { minWidth: 0, height: "fit-content", overflow: "hidden", border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", position: isMobile ? "static" : "sticky", top: 88 },
+    filterHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: 16 },
+    filterTitle: { margin: 0, fontSize: 14, fontWeight: 600, color: "#111827" },
+    activeBadge: { borderRadius: 999, background: "rgba(223,64,31,.1)", padding: "2px 8px", fontSize: 10, fontWeight: 600, color: "#DF401F" },
+    smallButton: { border: 0, background: "transparent", color: "#DF401F", fontSize: 12, cursor: "pointer", padding: 0 },
+    toggleButton: { display: isMobile ? "inline-flex" : "none", alignItems: "center", gap: 6, border: 0, borderRadius: 8, background: "#f9fafb", padding: "8px 12px", color: "#374151", fontSize: 12, fontWeight: 600, cursor: "pointer" },
+    filterContent: { display: !isMobile || showMobileFilters ? "block" : "none", borderTop: "1px solid #f3f4f6", padding: 16 },
+    section: { borderBottom: "1px solid #f3f4f6", paddingBottom: 20, marginBottom: 20 },
+    sectionLast: { paddingTop: 0 },
+    sectionTitle: { margin: "0 0 12px", fontSize: 12, fontWeight: 600, color: "#1f2937" },
+    categoryList: { display: "flex", flexDirection: "column", gap: 4 },
+    categoryLabel: { display: "flex", alignItems: "center", gap: 10, padding: "6px 0", cursor: "pointer", fontSize: 14 },
+    muted: { color: "#6b7280" },
+    count: { color: "#9ca3af", fontSize: 11, fontVariantNumeric: "tabular-nums" },
+    moreButton: { display: "inline-flex", alignItems: "center", gap: 6, marginTop: 12, border: 0, background: "transparent", color: "#DF401F", fontSize: 14, cursor: "pointer", padding: 0 },
+    priceLine: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, fontSize: 12 },
+    range: { width: "100%", accentColor: "#DF401F", cursor: "pointer" },
+    rangeEnds: { display: "flex", justifyContent: "space-between", marginTop: 4, color: "#9ca3af", fontSize: 10 },
+    ratingList: { display: "flex", flexDirection: "column", gap: 8 },
+    ratingButton: { display: "flex", alignItems: "center", gap: 8, border: 0, background: "transparent", padding: 0, cursor: "pointer", textAlign: "left" },
+    stars: { display: "flex", alignItems: "center", gap: 2, color: "#facc15" },
+    summary: { display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 16, fontSize: 14, color: "#6b7280" },
+    categoryChip: { display: "inline-flex", alignItems: "center", gap: 7, border: 0, borderRadius: 999, background: "#FFF1ED", padding: "5px 11px", color: "#DF401F", fontSize: 12, fontWeight: 600, cursor: "pointer" },
+    productGrid: { display: "grid", gridTemplateColumns: isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(auto-fill, minmax(min(100%, 200px), 1fr))", gap: isMobile ? 12 : 18 },
+    skeleton: { minHeight: isMobile ? 260 : 310, border: "1px solid #e5e7eb", borderRadius: 14, background: "#f3f4f6" },
+    messageBox: { border: "1px solid #e5e7eb", borderRadius: 14, background: "#fff", padding: "64px 20px", textAlign: "center" },
+    messageIcon: { marginBottom: 14, fontSize: 48 },
+    messageTitle: { margin: "0 0 8px", color: "#1f2937" },
+    messageText: { margin: "0 0 20px", color: "#6b7280", fontSize: 14 },
+    primaryButton: { minHeight: 40, border: "1px solid transparent", borderRadius: 6, background: "#DF401F", padding: "10px 24px", color: "#fff", fontSize: 14, fontWeight: 500, cursor: "pointer" },
+    pagination: { display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 32 },
+    pageButton: { display: "inline-flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, border: "1px solid #e5e7eb", borderRadius: 8, background: "#fff", color: "#374151", cursor: "pointer" },
+  }
 
   return (
-    <div className="mx-auto box-border w-full max-w-[1280px] px-3 py-5 min-[361px]:px-4 md:px-5 md:py-6 lg:px-6 lg:py-8">
-      <nav
-        className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-400 lg:mb-6"
-        aria-label="Breadcrumb"
-      >
-        <button
-          type="button"
-          onClick={() => navigate("home")}
-          className="cursor-pointer border-0 bg-transparent p-0 text-primary hover:text-primary-dark"
-        >
-          Beranda
-        </button>
+    <div style={styles.page}>
+      <nav style={styles.breadcrumb} aria-label="Breadcrumb">
+        <button type="button" onClick={() => navigate("home")} style={styles.linkButton}>Beranda</button>
         <span aria-hidden="true">/</span>
-        <span className="font-semibold text-gray-800">Katalog Produk</span>
+        <span style={{ fontWeight: 600, color: "#1f2937" }}>Katalog Produk</span>
       </nav>
 
-      <h1 className="mb-[18px] text-[1.45rem] font-extrabold text-gray-800 md:mb-6 md:text-[1.6rem] lg:text-[1.8rem]">
-        Katalog Produk
-      </h1>
+      <h1 style={styles.heading}>Katalog Produk</h1>
 
-      <div className="mb-[18px] flex flex-wrap gap-[10px] lg:mb-6 lg:gap-3">
-        <div className="relative min-w-[200px] flex-1">
-          <FaSearch
-            aria-hidden="true"
-            className="pointer-events-none absolute left-[14px] top-1/2 -translate-y-1/2 text-sm text-gray-400"
-          />
+      <div style={styles.searchRow}>
+        <div style={styles.searchWrap}>
+          <FaSearch aria-hidden="true" style={styles.searchIcon} />
           <input
             type="search"
-            className="min-h-[42px] w-full rounded-md border border-border bg-white py-[9px] pl-10 pr-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-primary focus:ring-4 focus:ring-primary/10"
+            style={{ ...styles.field, paddingLeft: 40 }}
             placeholder="Cari produk oleh-oleh..."
             aria-label="Cari produk"
             value={filters.search}
             onChange={(event) => updateFilters({ search: event.target.value })}
           />
         </div>
-
         <select
-          className="min-h-[42px] w-full cursor-pointer rounded-md border border-border bg-white px-3 py-[9px] text-sm text-gray-900 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10 lg:w-auto lg:min-w-[170px]"
+          style={styles.select}
           aria-label="Urutkan produk"
           value={filters.sort}
           onChange={(event) => updateFilters({ sort: event.target.value })}
         >
-          {SORT_OPTIONS.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {SORT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-[18px] lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-6">
-
-        <aside
-          className="h-fit min-w-0 overflow-hidden rounded-xl border border-gray-200 bg-white lg:sticky lg:top-[88px]"
-          aria-label="Filter produk"
-        >
-          {/* Header Filter */}
-          <div className="flex items-center justify-between gap-3 p-3 sm:p-4">
-            <div className="flex min-w-0 items-center gap-2">
-              <h2 className="text-sm font-semibold text-gray-900">
-                Filter Produk
-              </h2>
-
-              {activeFilterCount > 0 && (
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
-                  {activeFilterCount} aktif
-                </span>
-              )}
+      <div style={styles.layout}>
+        <aside style={styles.sidebar} aria-label="Filter produk">
+          <div style={styles.filterHeader}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+              <h2 style={styles.filterTitle}>Filter Produk</h2>
+              {activeFilterCount > 0 && <span style={styles.activeBadge}>{activeFilterCount} aktif</span>}
             </div>
-
-            <div className="flex shrink-0 items-center gap-3">
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+              <button type="button" onClick={resetFilters} disabled={!hasActiveFilters} style={{ ...styles.smallButton, opacity: hasActiveFilters ? 1 : .4, cursor: hasActiveFilters ? "pointer" : "not-allowed" }}>Reset</button>
               <button
                 type="button"
-                onClick={resetFilters}
-                disabled={!hasActiveFilters}
-                className="!text-xs !text-primary transition hover:text-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Reset
-              </button>
-
-              {/* Toggle Mobile */}
-              <button
-                type="button"
-                onClick={() =>
-                  setShowMobileFilters((previous) => !previous)
-                }
+                onClick={() => setShowMobileFilters((previous) => !previous)}
                 aria-expanded={showMobileFilters}
                 aria-controls="catalog-filter-content"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-100 lg:hidden"
+                style={styles.toggleButton}
               >
                 {showMobileFilters ? "Tutup" : "Tampilkan Filter"}
-
-                {showMobileFilters ? (
-                  <FaChevronUp size={10} />
-                ) : (
-                  <FaChevronDown size={10} />
-                )}
+                {showMobileFilters ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
               </button>
             </div>
           </div>
 
-          {/* Konten Filter */}
-          <div
-            id="catalog-filter-content"
-            className={`${
-              showMobileFilters ? "block" : "hidden"
-            } border-t border-gray-100 p-4 lg:block`}
-          >
-            {/* Kategori */}
-            <section className="border-b border-gray-100 pb-5">
-              <h3 className="mb-3 text-xs font-semibold text-gray-800">
-                Kategori
-              </h3>
-
-              <div
-                className="flex flex-col gap-1"
-                aria-busy={categoryLoading}
-              >
+          <div id="catalog-filter-content" style={styles.filterContent}>
+            <section style={styles.section}>
+              <h3 style={styles.sectionTitle}>Kategori</h3>
+              <div style={styles.categoryList} aria-busy={categoryLoading}>
                 {visibleCategories.map(({ id, name, count }) => {
                   const active = filters.category === id
-
                   return (
-                    <label
-                      key={id ?? "all"}
-                      className="group flex cursor-pointer items-center gap-2.5 py-1.5"
-                    >
+                    <label key={id ?? "all"} style={styles.categoryLabel}>
                       <input
                         type="radio"
                         name="catalog-category"
                         value={id ?? "all"}
                         checked={active}
                         onChange={() => changeCategory(id)}
-                        className="h-4 w-4 shrink-0 cursor-pointer accent-primary"
+                        style={{ width: 16, height: 16, flexShrink: 0, accentColor: "#DF401F", cursor: "pointer" }}
                       />
-
-                      <span
-                        className={`min-w-0 flex-1 text-sm transition ${
-                          active
-                            ? "text-primary"
-                            : "text-gray-600 group-hover:text-gray-900"
-                        }`}
-                      >
-                        {name}
-                      </span>
-
-                      <span className="text-[11px] tabular-nums text-gray-400">
-                        {count}
-                      </span>
+                      <span style={{ minWidth: 0, flex: 1, color: active ? "#DF401F" : "#4b5563" }}>{name}</span>
+                      <span style={styles.count}>{count}</span>
                     </label>
                   )
                 })}
               </div>
-
               {!categoryLoading && categoryOptions.length > CATEGORY_PREVIEW_LIMIT && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllCategories((previous) => !previous)}
-                  aria-expanded={showAllCategories}
-                  className="mt-3 inline-flex items-center gap-1.5 !text-sm !font-normal text-primary transition hover:text-primary-dark"
-                >
+                <button type="button" onClick={() => setShowAllCategories((previous) => !previous)} aria-expanded={showAllCategories} style={styles.moreButton}>
                   {showAllCategories ? "Show less" : "Show more"}
-
-                  {showAllCategories ? (
-                    <FaChevronUp size={10} />
-                  ) : (
-                    <FaChevronDown size={10} />
-                  )}
+                  {showAllCategories ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
                 </button>
               )}
             </section>
 
-            {/* Rentang Harga */}
-            <section className="border-b border-gray-100 py-5">
-              <h3 className="mb-4 text-xs font-semibold text-gray-800">
-                Rentang Harga
-              </h3>
-
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-xs text-gray-500">Maksimal</span>
-
-                <span className="text-xs font-semibold text-gray-900">
-                  {formatPrice(filters.maxPrice)}
-                </span>
+            <section style={styles.section}>
+              <h3 style={styles.sectionTitle}>Rentang Harga</h3>
+              <div style={styles.priceLine}>
+                <span style={{ color: "#6b7280" }}>Maksimal</span>
+                <strong style={{ color: "#111827" }}>{formatPrice(filters.maxPrice)}</strong>
               </div>
-
               <input
                 id="catalog-max-price"
                 type="range"
@@ -602,71 +555,30 @@ export default function CatalogPage({
                 step={5000}
                 value={filters.maxPrice}
                 disabled={catalogMaxPrice === null || catalogMaxPrice === 0}
-                onChange={(event) =>
-                  updateFilters({
-                    minPrice: 0,
-                    maxPrice: Number(event.target.value),
-                  })
-                }
-                className="w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-40"
+                onChange={(event) => updateFilters({ minPrice: 0, maxPrice: Number(event.target.value) })}
+                style={{ ...styles.range, opacity: catalogMaxPrice === null || catalogMaxPrice === 0 ? .4 : 1 }}
                 aria-label="Harga maksimal"
               />
-
-              <div className="mt-1 flex justify-between text-[10px] text-gray-400">
+              <div style={styles.rangeEnds}>
                 <span>Rp 0</span>
                 <span>{formatPrice(catalogMaxPrice ?? 0)}</span>
               </div>
             </section>
 
-            {/* Rating */}
-            <section className="pt-5">
-              <h3 className="mb-3 text-xs font-semibold text-gray-800">
-                Rating Produk
-              </h3>
-
-              <div className="flex flex-col gap-2">
+            <section style={styles.sectionLast}>
+              <h3 style={styles.sectionTitle}>Rating Produk</h3>
+              <div style={styles.ratingList}>
                 {RATING_OPTIONS.map((rating) => {
                   const active = filters.minRating === rating
-
                   return (
-                    <button
-                      key={rating}
-                      type="button"
-                      onClick={() =>
-                        updateFilters({ minRating: rating })
-                      }
-                      aria-pressed={active}
-                      className="flex items-center gap-2 text-left"
-                    >
-                      <span className="flex items-center gap-0.5 text-yellow-400">
+                    <button key={rating} type="button" onClick={() => updateFilters({ minRating: rating })} aria-pressed={active} style={styles.ratingButton}>
+                      <span style={styles.stars}>
                         {Array.from({ length: 5 }, (_, index) => (
-                          <FaStar
-                            key={index}
-                            size={11}
-                            className={
-                              rating === 0 || index < Math.floor(rating)
-                                ? "opacity-100"
-                                : "opacity-25"
-                            }
-                          />
+                          <FaStar key={index} size={11} style={{ opacity: rating === 0 || index < Math.floor(rating) ? 1 : .25 }} />
                         ))}
                       </span>
-
-                      <span
-                        className={`!text-xs ${
-                          active
-                            ? "font-normal text-primary"
-                            : "text-gray-500"
-                        }`}
-                      >
-                        {rating === 0 ? "Semua rating" : `${rating}+`}
-                      </span>
-
-                      {active && (
-                        <span className="ml-auto text-xs text-primary">
-                          <FaCheck size={11} />
-                        </span>
-                      )}
+                      <span style={{ fontSize: 12, color: active ? "#DF401F" : "#6b7280" }}>{rating === 0 ? "Semua rating" : `${rating}+`}</span>
+                      {active && <span style={{ marginLeft: "auto", color: "#DF401F" }}><FaCheck size={11} /></span>}
                     </button>
                   )
                 })}
@@ -676,147 +588,84 @@ export default function CatalogPage({
         </aside>
 
         <section aria-label="Daftar produk">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-[10px]">
-            <p className="m-0 text-sm text-gray-500">
-              Menampilkan <strong className="text-gray-800">{total}</strong>{" "}
-              produk
-              {activeFilterCount > 0 && (
-                <span className="ml-1.5 text-xs text-gray-400">
-                  ({activeFilterCount} filter aktif)
-                </span>
-              )}
+          <div style={styles.summary}>
+            <p style={{ margin: 0 }}>
+              Menampilkan <strong style={{ color: "#1f2937" }}>{total}</strong> produk
+              {activeFilterCount > 0 && <span style={{ marginLeft: 6, fontSize: 12, color: "#9ca3af" }}>({activeFilterCount} filter aktif)</span>}
             </p>
-
             {filters.category !== null && (
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-[7px] rounded-full border-0 bg-[#FFF1ED] px-[11px] py-[5px] text-xs font-semibold text-primary"
-                onClick={() => changeCategory(null)}
-                title="Hapus filter kategori"
-              >
-                {selectedCategoryName ?? "Kategori dipilih"}
-                <FaTimes aria-hidden="true" />
+              <button type="button" style={styles.categoryChip} onClick={() => changeCategory(null)} title="Hapus filter kategori">
+                {selectedCategoryName ?? "Kategori dipilih"} <FaTimes aria-hidden="true" />
               </button>
             )}
           </div>
 
           {loading ? (
-            <div
-              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-[18px] max-[639px]:grid-cols-2 max-[639px]:gap-3 max-[360px]:gap-2"
-              aria-label="Memuat produk"
-            >
-              {Array.from({ length: PER_PAGE }, (_, index) => (
-                <div
-                  className="min-h-[310px] animate-pulse rounded-[14px] border border-divider bg-gradient-to-r from-gray-100 via-gray-50 to-gray-100 max-[639px]:min-h-[260px]"
-                  key={index}
-                />
-              ))}
+            <div style={styles.productGrid} aria-label="Memuat produk">
+              {Array.from({ length: PER_PAGE }, (_, index) => <div style={styles.skeleton} key={index} />)}
             </div>
           ) : productError ? (
-            <div
-              className="rounded-[14px] border border-divider bg-white px-5 py-16 text-center"
-              role="alert"
-            >
-              <div className="mb-[14px] text-5xl">⚠️</div>
-              <h3 className="mb-2 mt-0 text-gray-800">Gagal memuat produk</h3>
-              <p className="mb-5 mt-0 text-sm text-gray-500">{productError}</p>
-              <button
-                type="button"
-                className="min-h-10 cursor-pointer rounded-md border border-transparent bg-primary px-6 py-[10px] text-sm font-medium text-white transition hover:bg-primary-dark"
-                onClick={() => setReloadKey((current) => current + 1)}
-              >
-                Coba lagi
-              </button>
+            <div style={styles.messageBox} role="alert">
+              <div style={styles.messageIcon}>⚠️</div>
+              <h3 style={styles.messageTitle}>Gagal memuat produk</h3>
+              <p style={styles.messageText}>{productError}</p>
+              <button type="button" style={styles.primaryButton} onClick={() => setReloadKey((current) => current + 1)}>Coba lagi</button>
             </div>
           ) : products.length > 0 ? (
             <>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-[18px] max-[639px]:grid-cols-2 max-[639px]:gap-3 max-[360px]:gap-2">
+              <div style={styles.productGrid}>
                 {products.map((product) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    navigate={navigate}
-                    onAddToCart={onAddToCart}
-                  />
+                  <ProductCard key={product.id} product={product} navigate={navigate} onAddToCart={onAddToCart} />
                 ))}
               </div>
 
               {lastPage > 1 && (
-                <nav
-                  className="mt-8 flex flex-wrap items-center justify-center gap-1.5"
-                  aria-label="Pagination produk"
-                >
+                <nav style={styles.pagination} aria-label="Pagination produk">
                   <button
                     type="button"
                     onClick={() => goToPage(page - 1)}
                     disabled={page === 1}
-                    className={`inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-lg border border-border p-0 text-gray-700 transition focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-300 ${
-                      page !== 1 ? "bg-white hover:bg-gray-50" : ""
-                    }`}
+                    style={{ ...styles.pageButton, background: page === 1 ? "#f9fafb" : "#fff", color: page === 1 ? "#d1d5db" : "#374151", cursor: page === 1 ? "not-allowed" : "pointer" }}
                     aria-label="Halaman sebelumnya"
-                  >
-                    <FaChevronLeft aria-hidden="true" />
-                  </button>
+                  ><FaChevronLeft aria-hidden="true" /></button>
 
-                  {getPaginationPages(page, lastPage).map(
-                    (pageNumber, index) =>
-                      pageNumber === -1 ? (
-                        <span
-                          className="inline-flex w-[30px] items-center justify-center text-gray-400"
-                          key={`ellipsis-${index}`}
-                        >
-                          …
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          key={pageNumber}
-                          onClick={() => goToPage(pageNumber)}
-                          className={`h-[38px] w-[38px] cursor-pointer rounded-lg border font-sans transition focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary ${
-                            pageNumber === page
-                              ? "border-primary bg-primary font-bold text-white"
-                              : "border-border bg-white text-gray-700 hover:bg-gray-50"
-                          }`}
-                          aria-current={
-                            pageNumber === page ? "page" : undefined
-                          }
-                          aria-label={`Halaman ${pageNumber}`}
-                        >
-                          {pageNumber}
-                        </button>
-                      ),
+                  {getPaginationPages(page, lastPage).map((pageNumber, index) =>
+                    pageNumber === -1 ? (
+                      <span key={`ellipsis-${index}`} style={{ display: "inline-flex", width: 30, justifyContent: "center", color: "#9ca3af" }}>…</span>
+                    ) : (
+                      <button
+                        type="button"
+                        key={pageNumber}
+                        onClick={() => goToPage(pageNumber)}
+                        style={{
+                          ...styles.pageButton,
+                          borderColor: pageNumber === page ? "#DF401F" : "#e5e7eb",
+                          background: pageNumber === page ? "#DF401F" : "#fff",
+                          color: pageNumber === page ? "#fff" : "#374151",
+                          fontWeight: pageNumber === page ? 700 : 400,
+                        }}
+                        aria-current={pageNumber === page ? "page" : undefined}
+                        aria-label={`Halaman ${pageNumber}`}
+                      >{pageNumber}</button>
+                    ),
                   )}
 
                   <button
                     type="button"
                     onClick={() => goToPage(page + 1)}
                     disabled={page === lastPage}
-                    className={`inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-lg border border-border p-0 text-gray-700 transition focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-300 ${
-                      page !== lastPage ? "bg-white hover:bg-gray-50" : ""
-                    }`}
+                    style={{ ...styles.pageButton, background: page === lastPage ? "#f9fafb" : "#fff", color: page === lastPage ? "#d1d5db" : "#374151", cursor: page === lastPage ? "not-allowed" : "pointer" }}
                     aria-label="Halaman berikutnya"
-                  >
-                    <FaChevronRight aria-hidden="true" />
-                  </button>
+                  ><FaChevronRight aria-hidden="true" /></button>
                 </nav>
               )}
             </>
           ) : (
-            <div className="rounded-[14px] border border-divider bg-white px-5 py-16 text-center">
-              <div className="mb-[14px] text-5xl">🔍</div>
-              <h3 className="mb-2 mt-0 text-gray-800">
-                Produk tidak ditemukan
-              </h3>
-              <p className="mb-5 mt-0 text-sm text-gray-400">
-                Coba kata kunci lain atau ubah filter pencarian.
-              </p>
-              <button
-                type="button"
-                className="min-h-10 cursor-pointer rounded-md border border-transparent bg-primary px-6 py-[10px] text-sm font-medium text-white transition hover:bg-primary-dark"
-                onClick={resetFilters}
-              >
-                Reset Filter
-              </button>
+            <div style={styles.messageBox}>
+              <div style={styles.messageIcon}>🔍</div>
+              <h3 style={styles.messageTitle}>Produk tidak ditemukan</h3>
+              <p style={{ ...styles.messageText, color: "#9ca3af" }}>Coba kata kunci lain atau ubah filter pencarian.</p>
+              <button type="button" style={styles.primaryButton} onClick={resetFilters}>Reset Filter</button>
             </div>
           )}
         </section>

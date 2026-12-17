@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
-import type { Dispatch, SetStateAction } from "react"
+import { useEffect, useMemo, useState } from 'react'
+import type { Dispatch, SetStateAction, CSSProperties } from 'react'
 import {
   FiArrowLeft,
   FiArrowRight,
@@ -9,11 +9,11 @@ import {
   FiPlus,
   FiShoppingCart,
   FiTrash2,
-} from "react-icons/fi"
+} from 'react-icons/fi'
 
-import { formatPrice } from "../data"
-import { apiFetch, storageUrl } from "../api/client"
-import type { Page } from "../App"
+import { formatPrice } from '../data'
+import { apiFetch, storageUrl } from '../api/client'
+import type { Page } from '../App'
 
 interface CartProduct {
   id: number
@@ -79,7 +79,7 @@ const getProductImage = (item: CartItem): string => {
     item.product.images?.find((image) => image.is_primary)?.path ??
     item.product.images?.[0]?.path ??
     item.product.image ??
-    ""
+    ''
 
   return storageUrl(imageUrl)
 }
@@ -90,70 +90,79 @@ const getErrorMessage = (error: unknown, fallback: string): string =>
 function CartItemImage({ src, name }: { src: string; name: string }) {
   const [failed, setFailed] = useState(false)
 
-  return src && !failed ? (
-    <img
-      src={src}
-      alt={name}
-      loading="lazy"
-      className="h-16 w-16 shrink-0 rounded-lg bg-gray-50 object-cover sm:h-24 sm:w-24"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <div
-      role="img"
-      aria-label={name}
-      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-gray-50 sm:h-24 sm:w-24"
-    >
-      <FiPackage className="h-7 w-7 text-gray-300" aria-hidden="true" />
-    </div>
-  )
+  return src && !failed ?
+      <img
+        src={src}
+        alt={name}
+        loading='lazy'
+        style={{
+          width: 64,
+          height: 64,
+          flexShrink: 0,
+          borderRadius: 8,
+          background: '#f9fafb',
+          objectFit: 'cover',
+        }}
+        onError={() => setFailed(true)}
+      />
+    : <div
+        role='img'
+        aria-label={name}
+        style={{
+          display: 'flex',
+          width: 64,
+          height: 64,
+          flexShrink: 0,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 8,
+          background: '#f9fafb',
+        }}
+      >
+        <FiPackage
+          style={{ width: 28, height: 28, color: '#d1d5db' }}
+          aria-hidden='true'
+        />
+      </div>
 }
 
 const formatWeight = (weightInGrams: number): string => {
   if (!Number.isFinite(weightInGrams) || weightInGrams <= 0) {
-    return "0 g"
+    return '0 g'
   }
 
   if (weightInGrams >= 1000) {
     const kilograms = weightInGrams / 1000
-    return `${kilograms.toLocaleString("id-ID", {
+    return `${kilograms.toLocaleString('id-ID', {
       maximumFractionDigits: 2,
-    })} kg (${weightInGrams.toLocaleString("id-ID")} g)`
+    })} kg (${weightInGrams.toLocaleString('id-ID')} g)`
   }
 
-  return `${weightInGrams.toLocaleString("id-ID")} g`
+  return `${weightInGrams.toLocaleString('id-ID')} g`
 }
 
-export default function CartPage({
-  cart,
-  setCart,
-  navigate,
-}: CartPageProps) {
+export default function CartPage({ cart, setCart, navigate }: CartPageProps) {
   const [loading, setLoading] = useState(true)
-  const [updatingIds, setUpdatingIds] = useState<Set<number>>(
-    () => new Set(),
-  )
+  const [updatingIds, setUpdatingIds] = useState<Set<number>>(() => new Set())
   const [isClearing, setIsClearing] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState('')
 
   useEffect(() => {
     let isActive = true
 
     const loadCart = async () => {
       try {
-        setError("")
-        const response = await apiFetch<CartResponse>("/cart")
+        setError('')
+        const response = await apiFetch<CartResponse>('/cart')
 
         if (isActive) {
           setCart(response.data.items ?? [])
         }
       } catch (err) {
-        console.error("Gagal mengambil keranjang:", err)
+        console.error('Gagal mengambil keranjang:', err)
 
         if (isActive) {
-          setError(
-            getErrorMessage(err, "Gagal mengambil data keranjang."),
-          )
+          setError(getErrorMessage(err, 'Gagal mengambil data keranjang.'))
         }
       } finally {
         if (isActive) setLoading(false)
@@ -174,10 +183,7 @@ export default function CartPage({
 
   const totalItems = useMemo(
     () =>
-      validItems.reduce(
-        (total, item) => total + Number(item.quantity || 0),
-        0,
-      ),
+      validItems.reduce((total, item) => total + Number(item.quantity || 0), 0),
     [validItems],
   )
 
@@ -187,10 +193,9 @@ export default function CartPage({
         const serverSubtotal = Number(item.subtotal)
 
         const itemTotal =
-          item.subtotal != null && Number.isFinite(serverSubtotal)
-            ? serverSubtotal
-            : Number(item.product.price || 0) *
-              Number(item.quantity || 0)
+          item.subtotal != null && Number.isFinite(serverSubtotal) ?
+            serverSubtotal
+          : Number(item.product.price || 0) * Number(item.quantity || 0)
 
         return total + itemTotal
       }, 0),
@@ -232,18 +237,18 @@ export default function CartPage({
     }
 
     if (quantity > item.product.stock) {
-      setError("Jumlah produk melebihi stok yang tersedia.")
+      setError('Jumlah produk melebihi stok yang tersedia.')
       return
     }
 
     try {
       setItemUpdating(item.id, true)
-      setError("")
+      setError('')
 
       const response = await apiFetch<CartItemResponse>(
         `/cart/items/${item.id}`,
         {
-          method: "PUT",
+          method: 'PUT',
           body: JSON.stringify({ quantity }),
         },
       )
@@ -254,10 +259,8 @@ export default function CartPage({
         ),
       )
     } catch (err) {
-      console.error("Gagal memperbarui quantity:", err)
-      setError(
-        getErrorMessage(err, "Gagal memperbarui jumlah produk."),
-      )
+      console.error('Gagal memperbarui quantity:', err)
+      setError(getErrorMessage(err, 'Gagal memperbarui jumlah produk.'))
     } finally {
       setItemUpdating(item.id, false)
     }
@@ -268,18 +271,16 @@ export default function CartPage({
 
     try {
       setItemUpdating(itemId, true)
-      setError("")
+      setError('')
 
       await apiFetch<CartActionResponse>(`/cart/items/${itemId}`, {
-        method: "DELETE",
+        method: 'DELETE',
       })
 
-      setCart((previous) =>
-        previous.filter((item) => item.id !== itemId),
-      )
+      setCart((previous) => previous.filter((item) => item.id !== itemId))
     } catch (err) {
-      console.error("Gagal menghapus item:", err)
-      setError(getErrorMessage(err, "Gagal menghapus produk."))
+      console.error('Gagal menghapus item:', err)
+      setError(getErrorMessage(err, 'Gagal menghapus produk.'))
     } finally {
       setItemUpdating(itemId, false)
     }
@@ -289,25 +290,23 @@ export default function CartPage({
     if (validItems.length === 0 || isClearing) return
 
     const confirmed = window.confirm(
-      "Apakah kamu yakin ingin menghapus semua produk dari keranjang?",
+      'Apakah kamu yakin ingin menghapus semua produk dari keranjang?',
     )
 
     if (!confirmed) return
 
     try {
       setIsClearing(true)
-      setError("")
+      setError('')
 
-      await apiFetch<CartActionResponse>("/cart", {
-        method: "DELETE",
+      await apiFetch<CartActionResponse>('/cart', {
+        method: 'DELETE',
       })
 
       setCart([])
     } catch (err) {
-      console.error("Gagal mengosongkan keranjang:", err)
-      setError(
-        getErrorMessage(err, "Gagal mengosongkan keranjang."),
-      )
+      console.error('Gagal mengosongkan keranjang:', err)
+      setError(getErrorMessage(err, 'Gagal mengosongkan keranjang.'))
     } finally {
       setIsClearing(false)
     }
@@ -315,20 +314,375 @@ export default function CartPage({
 
   const isBusy = updatingIds.size > 0 || isClearing
 
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768)
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const styles: Record<string, CSSProperties> = {
+    page: {
+      width: '100%',
+      maxWidth: 1280,
+      boxSizing: 'border-box',
+      margin: '0 auto',
+      padding: '24px 16px',
+    },
+    loading: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      textAlign: 'center',
+      padding: '96px 24px',
+    },
+    breadcrumb: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 24,
+      fontSize: 14,
+    },
+    breadcrumbButton: {
+      border: 0,
+      borderRadius: 4,
+      padding: 0,
+      background: 'transparent',
+      color: '#DF401F',
+      fontWeight: 500,
+      cursor: 'pointer',
+    },
+    headingRow: {
+      display: 'flex',
+      flexWrap: 'wrap',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      gap: 12,
+      marginBottom: 24,
+    },
+    title: {
+      margin: 0,
+      color: '#111827',
+      fontSize: 24,
+      fontWeight: 700,
+      letterSpacing: '-.02em',
+    },
+    subtitle: { margin: '4px 0 0', color: '#6b7280', fontSize: 14 },
+    itemBadge: {
+      borderRadius: 999,
+      background: '#fff7ed',
+      padding: '4px 12px',
+      color: '#DF401F',
+      fontSize: 14,
+      fontWeight: 500,
+    },
+    error: {
+      display: 'flex',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 12,
+      marginBottom: 20,
+      border: '1px solid #fecaca',
+      borderRadius: 12,
+      background: '#fef2f2',
+      padding: '12px 16px',
+      color: '#b91c1c',
+      fontSize: 14,
+    },
+    empty: {
+      border: '1px solid #f3f4f6',
+      borderRadius: 16,
+      background: '#fff',
+      padding: '80px 20px',
+      textAlign: 'center',
+      boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+    },
+    emptyIcon: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 80,
+      height: 80,
+      margin: '0 auto 20px',
+      borderRadius: '50%',
+      background: '#f9fafb',
+      color: '#d1d5db',
+    },
+    emptyTitle: {
+      margin: '0 0 8px',
+      color: '#111827',
+      fontSize: 20,
+      fontWeight: 700,
+    },
+    emptyText: {
+      maxWidth: 380,
+      margin: '0 auto 28px',
+      color: '#6b7280',
+      fontSize: 14,
+      lineHeight: 1.6,
+    },
+    primaryButton: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      border: 0,
+      borderRadius: 12,
+      background: '#DF401F',
+      padding: '12px 24px',
+      color: '#fff',
+      fontSize: 14,
+      fontWeight: 600,
+      cursor: 'pointer',
+    },
+    contentGrid: {
+      display: 'grid',
+      gridTemplateColumns: isMobile ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) 360px',
+      alignItems: 'start',
+      gap: 24,
+    },
+    cartList: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 16,
+      minWidth: 0,
+    },
+    listHeader: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      border: '1px solid #f3f4f6',
+      borderRadius: 12,
+      background: '#fff',
+      padding: '12px 16px',
+      boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+    },
+    sectionTitle: {
+      margin: 0,
+      color: '#1f2937',
+      fontSize: 14,
+      fontWeight: 600,
+    },
+    mutedSmall: { margin: '2px 0 0', color: '#6b7280', fontSize: 12 },
+    textButton: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 6,
+      border: 0,
+      borderRadius: 8,
+      background: 'transparent',
+      padding: '8px',
+      color: '#dc2626',
+      fontSize: 14,
+      fontWeight: 500,
+      cursor: 'pointer',
+    },
+    item: {
+      display: 'grid',
+      gridTemplateColumns:
+        isMobile ? '64px minmax(0,1fr)' : '96px minmax(0,1fr) auto',
+      alignItems: 'start',
+      gap: 16,
+      border: '1px solid #f3f4f6',
+      borderRadius: 12,
+      background: '#fff',
+      padding: isMobile ? 12 : 20,
+      boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+    },
+    productInfo: { minWidth: 0 },
+    category: {
+      margin: '0 0 4px',
+      color: '#9ca3af',
+      fontSize: 12,
+      textTransform: 'capitalize',
+    },
+    productName: {
+      margin: 0,
+      color: '#111827',
+      fontSize: 15,
+      fontWeight: 600,
+      lineHeight: 1.4,
+      overflowWrap: 'anywhere',
+    },
+    detail: { margin: '6px 0 0', color: '#6b7280', fontSize: 12 },
+    price: {
+      margin: '8px 0 0',
+      color: '#DF401F',
+      fontSize: 14,
+      fontWeight: 700,
+    },
+    stockWarning: { margin: '4px 0 0', color: '#d97706', fontSize: 12 },
+    actions: {
+      gridColumn: isMobile ? '1 / -1' : 'auto',
+      display: 'flex',
+      flexDirection: isMobile ? 'row' : 'column',
+      alignItems: isMobile ? 'center' : 'flex-end',
+      justifyContent: 'space-between',
+      gap: 12,
+      width: isMobile ? '100%' : 'auto',
+    },
+    iconButton: {
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      border: 0,
+      borderRadius: 8,
+      background: 'transparent',
+      padding: 8,
+      color: '#9ca3af',
+      cursor: 'pointer',
+    },
+    quantity: {
+      display: 'flex',
+      alignItems: 'center',
+      overflow: 'hidden',
+      border: '1px solid #e5e7eb',
+      borderRadius: 8,
+    },
+    quantityButton: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 36,
+      height: 36,
+      border: 0,
+      background: '#f9fafb',
+      color: '#4b5563',
+      cursor: 'pointer',
+    },
+    quantityValue: {
+      minWidth: 40,
+      padding: '0 8px',
+      color: '#111827',
+      textAlign: 'center',
+      fontSize: 14,
+      fontWeight: 600,
+      fontVariantNumeric: 'tabular-nums',
+    },
+    lineTotal: {
+      margin: 0,
+      color: '#111827',
+      textAlign: 'right',
+      fontSize: 14,
+      fontWeight: 700,
+    },
+    summaryAside: { position: isMobile ? 'static' : 'sticky', top: 96 },
+    summary: {
+      border: '1px solid #f3f4f6',
+      borderRadius: 16,
+      background: '#fff',
+      padding: isMobile ? 20 : 24,
+      boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+    },
+    summaryTitle: {
+      margin: 0,
+      color: '#111827',
+      fontSize: 18,
+      fontWeight: 700,
+    },
+    summaryIntro: { margin: '4px 0 0', color: '#6b7280', fontSize: 14 },
+    summaryRows: {
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 16,
+      margin: '20px 0',
+    },
+    summaryRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      color: '#6b7280',
+      fontSize: 14,
+    },
+    summaryValue: {
+      color: '#111827',
+      fontWeight: 600,
+      fontVariantNumeric: 'tabular-nums',
+    },
+    totalBlock: { borderTop: '1px dashed #e5e7eb', paddingTop: 16 },
+    totalRow: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      marginBottom: 20,
+    },
+    totalLabel: { color: '#1f2937', fontWeight: 600 },
+    totalValue: {
+      color: '#DF401F',
+      fontSize: 20,
+      fontWeight: 700,
+      fontVariantNumeric: 'tabular-nums',
+    },
+    checkoutButton: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      width: '100%',
+      boxSizing: 'border-box',
+      border: 0,
+      borderRadius: 12,
+      background: '#DF401F',
+      padding: '14px 16px',
+      color: '#fff',
+      fontSize: 14,
+      fontWeight: 600,
+      cursor: 'pointer',
+    },
+    continueButton: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      width: '100%',
+      marginTop: 8,
+      border: 0,
+      borderRadius: 12,
+      background: 'transparent',
+      padding: '12px 16px',
+      color: '#6b7280',
+      fontSize: 14,
+      fontWeight: 500,
+      cursor: 'pointer',
+    },
+    footnote: {
+      margin: '16px 0 0',
+      color: '#9ca3af',
+      textAlign: 'center',
+      fontSize: 12,
+      lineHeight: 1.6,
+    },
+  }
+
   if (loading) {
     return (
       <main
-        className="mx-auto flex max-w-7xl flex-col items-center px-6 py-24 text-center"
-        aria-live="polite"
+        style={styles.loading}
+        aria-live='polite'
       >
         <FiLoader
-          className="mb-4 h-9 w-9 animate-spin text-[#DF401F]"
-          aria-hidden="true"
+          style={{
+            width: 36,
+            height: 36,
+            marginBottom: 16,
+            color: '#DF401F',
+            animation: 'cart-spin 1s linear infinite',
+          }}
+          aria-hidden='true'
         />
-        <h2 className="mb-2 text-lg font-semibold text-gray-800">
+        <h2
+          style={{
+            margin: '0 0 8px',
+            color: '#1f2937',
+            fontSize: 18,
+            fontWeight: 600,
+          }}
+        >
           Memuat keranjang...
         </h2>
-        <p className="text-sm text-gray-500">
+        <p style={{ margin: 0, color: '#6b7280', fontSize: 14 }}>
           Mengambil data keranjang belanja.
         </p>
       </main>
@@ -336,119 +690,103 @@ export default function CartPage({
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-      {/* Breadcrumb */}
+    <main style={styles.page}>
       <nav
-        aria-label="Breadcrumb"
-        className="mb-6 flex items-center gap-2 text-sm"
+        aria-label='Breadcrumb'
+        style={styles.breadcrumb}
       >
         <button
-          type="button"
-          onClick={() => navigate("home")}
-          className="rounded font-medium text-[#DF401F] transition-colors hover:text-[#b83219] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF401F] focus-visible:ring-offset-2"
+          type='button'
+          onClick={() => navigate('home')}
+          style={styles.breadcrumbButton}
         >
           Beranda
         </button>
-        <span className="text-gray-300" aria-hidden="true">
+        <span
+          style={{ color: '#d1d5db' }}
+          aria-hidden='true'
+        >
           /
         </span>
-        <span className="font-medium text-gray-700" aria-current="page">
+        <span
+          style={{ color: '#374151', fontWeight: 500 }}
+          aria-current='page'
+        >
           Keranjang Belanja
         </span>
       </nav>
 
-      {/* Page heading */}
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <div style={styles.headingRow}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-            Keranjang Belanja
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 style={styles.title}>Keranjang Belanja</h1>
+          <p style={styles.subtitle}>
             Periksa produk dan jumlah pesanan sebelum melanjutkan.
           </p>
         </div>
-
         {validItems.length > 0 && (
-          <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-medium text-[#DF401F]">
-            {totalItems} item
-          </span>
+          <span style={styles.itemBadge}>{totalItems} item</span>
         )}
       </div>
 
-      {/* Error feedback */}
       {error && (
         <div
-          role="alert"
-          className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          role='alert'
+          style={styles.error}
         >
-          <p>{error}</p>
+          <p style={{ margin: 0 }}>{error}</p>
           <button
-            type="button"
-            onClick={() => setError("")}
-            aria-label="Tutup pesan error"
-            className="shrink-0 rounded p-1 text-red-600 transition-colors hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            type='button'
+            onClick={() => setError('')}
+            aria-label='Tutup pesan error'
+            style={{ ...styles.iconButton, color: '#dc2626' }}
           >
             ×
           </button>
         </div>
       )}
 
-      {validItems.length === 0 ? (
-        /* Empty cart */
-        <section className="rounded-2xl border border-gray-100 bg-white px-5 py-20 text-center shadow-sm">
-          <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-gray-50">
+      {validItems.length === 0 ?
+        <section style={styles.empty}>
+          <div style={styles.emptyIcon}>
             <FiShoppingCart
-              className="h-9 w-9 text-gray-300"
-              aria-hidden="true"
+              style={{ width: 36, height: 36 }}
+              aria-hidden='true'
             />
           </div>
-
-          <h2 className="mb-2 text-xl font-bold text-gray-900">
-            Keranjang masih kosong
-          </h2>
-          <p className="mx-auto mb-7 max-w-sm text-sm leading-6 text-gray-500">
-            Belum ada produk yang ditambahkan. Yuk, temukan oleh-oleh
-            favoritmu!
+          <h2 style={styles.emptyTitle}>Keranjang masih kosong</h2>
+          <p style={styles.emptyText}>
+            Belum ada produk yang ditambahkan. Yuk, temukan oleh-oleh favoritmu!
           </p>
-
           <button
-            type="button"
-            onClick={() => navigate("catalog")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#DF401F] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#c9361b] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF401F] focus-visible:ring-offset-2"
+            type='button'
+            onClick={() => navigate('catalog')}
+            style={styles.primaryButton}
           >
-            <FiShoppingCart aria-hidden="true" />
-            Mulai Belanja
+            <FiShoppingCart aria-hidden='true' /> Mulai Belanja
           </button>
         </section>
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          {/* Cart list */}
+      : <div style={styles.contentGrid}>
           <section
-            aria-label="Daftar produk di keranjang"
-            className="min-w-0 space-y-4"
+            aria-label='Daftar produk di keranjang'
+            style={styles.cartList}
           >
-            <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
+            <div style={styles.listHeader}>
               <div>
-                <h2 className="text-sm font-semibold text-gray-800">
-                  Produk pilihanmu
-                </h2>
-                <p className="mt-0.5 text-xs text-gray-500">
+                <h2 style={styles.sectionTitle}>Produk pilihanmu</h2>
+                <p style={styles.mutedSmall}>
                   {validItems.length} jenis produk
                 </p>
               </div>
-
               <button
-                type="button"
+                type='button'
                 onClick={clearCart}
                 disabled={isBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                style={{ ...styles.textButton, opacity: isBusy ? 0.5 : 1 }}
               >
-                {isClearing ? (
-                  <FiLoader className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FiTrash2 className="h-4 w-4" />
-                )}
-                {isClearing ? "Menghapus..." : "Hapus semua"}
+                {isClearing ?
+                  <FiLoader />
+                : <FiTrash2 />}
+                {isClearing ? 'Menghapus...' : 'Hapus semua'}
               </button>
             </div>
 
@@ -463,101 +801,87 @@ export default function CartPage({
                 <article
                   key={item.id}
                   aria-busy={isUpdating}
-                  className={`relative grid grid-cols-[64px_minmax(0,1fr)] items-start gap-3 rounded-xl border border-gray-100 bg-white p-3 shadow-sm transition-opacity sm:flex sm:gap-4 sm:p-5 ${
-                    isUpdating ? "opacity-60" : "opacity-100"
-                  }`}
+                  style={{ ...styles.item, opacity: isUpdating ? 0.6 : 1 }}
                 >
-                  {/* Product image */}
-                  <CartItemImage src={imageUrl} name={item.product.name} />
-
-                  {/* Product information */}
-                  <div className="min-w-0 flex-1">
+                  <CartItemImage
+                    src={imageUrl}
+                    name={item.product.name}
+                  />
+                  <div style={styles.productInfo}>
                     {item.product.category?.name && (
-                      <p className="mb-1 text-xs capitalize text-gray-400">
+                      <p style={styles.category}>
                         {item.product.category.name}
                       </p>
                     )}
-
-                    <h3 className="line-clamp-2 text-sm font-semibold text-gray-900 sm:text-base">
-                      {item.product.name}
-                    </h3>
-
-                    <p className="mt-1 text-xs text-gray-500">
-                      Berat satuan:{" "}
+                    <h3 style={styles.productName}>{item.product.name}</h3>
+                    <p style={styles.detail}>
+                      Berat satuan:{' '}
                       {formatWeight(Number(item.product.weight || 0))}
                     </p>
-
-                    <p className="mt-2 text-sm font-bold text-[#DF401F]">
+                    <p style={styles.price}>
                       {formatPrice(Number(item.product.price))}
                     </p>
-
                     {isMaxStock && (
-                      <p className="mt-1 text-xs text-amber-600">
-                        {isOutOfStock
-                          ? "Stok sedang habis"
-                          : "Stok maksimum tercapai"}
+                      <p style={styles.stockWarning}>
+                        {isOutOfStock ?
+                          'Stok sedang habis'
+                        : 'Stok maksimum tercapai'}
                       </p>
                     )}
                   </div>
 
-                  {/* Item actions */}
-                  <div className="col-span-2 flex w-full flex-row items-center justify-between gap-3 sm:w-auto sm:shrink-0 sm:flex-col sm:items-end">
+                  <div style={styles.actions}>
                     <button
-                      type="button"
+                      type='button'
                       onClick={() => removeItem(item.id)}
                       disabled={isUpdating || isBusy}
                       aria-label={`Hapus ${item.product.name} dari keranjang`}
-                      title="Hapus produk"
-                      className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-default disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                      title='Hapus produk'
+                      style={styles.iconButton}
                     >
-                      <FiTrash2 className="h-4 w-4" />
+                      <FiTrash2 />
                     </button>
-
-                    {/* Quantity control */}
-                    <div className="flex items-center overflow-hidden rounded-lg border border-gray-200">
+                    <div style={styles.quantity}>
                       <button
-                        type="button"
-                        onClick={() =>
-                          updateQty(item, item.quantity - 1)
-                        }
+                        type='button'
+                        onClick={() => updateQty(item, item.quantity - 1)}
                         disabled={isUpdating || isBusy}
                         aria-label={`Kurangi jumlah ${item.product.name}`}
-                        className="flex h-9 w-9 items-center justify-center bg-gray-50 text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200 disabled:cursor-default disabled:opacity-40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#DF401F]"
+                        style={{
+                          ...styles.quantityButton,
+                          opacity: isUpdating || isBusy ? 0.4 : 1,
+                        }}
                       >
-                        {isUpdating ? (
-                          <FiLoader className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <FiMinus className="h-4 w-4" />
-                        )}
+                        {isUpdating ?
+                          <FiLoader />
+                        : <FiMinus />}
                       </button>
-
                       <span
-                        className="min-w-10 px-2 text-center text-sm font-semibold tabular-nums text-gray-900"
-                        aria-live="polite"
+                        style={styles.quantityValue}
+                        aria-live='polite'
                         aria-label={`Jumlah ${item.quantity}`}
                       >
                         {item.quantity}
                       </span>
-
                       <button
-                        type="button"
-                        onClick={() =>
-                          updateQty(item, item.quantity + 1)
-                        }
+                        type='button'
+                        onClick={() => updateQty(item, item.quantity + 1)}
                         disabled={isUpdating || isBusy || isMaxStock}
                         aria-label={`Tambah jumlah ${item.product.name}`}
                         title={
-                          isMaxStock
-                            ? "Stok maksimum tercapai"
-                            : "Tambah jumlah"
+                          isMaxStock ?
+                            'Stok maksimum tercapai'
+                          : 'Tambah jumlah'
                         }
-                        className="flex h-9 w-9 items-center justify-center bg-gray-50 text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200 disabled:cursor-default disabled:opacity-40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#DF401F]"
+                        style={{
+                          ...styles.quantityButton,
+                          opacity: isUpdating || isBusy || isMaxStock ? 0.4 : 1,
+                        }}
                       >
-                        <FiPlus className="h-4 w-4" />
+                        <FiPlus />
                       </button>
                     </div>
-
-                    <p className="text-right text-sm font-bold text-gray-900">
+                    <p style={styles.lineTotal}>
                       {formatPrice(
                         Number(item.subtotal) ||
                           Number(item.product.price) * item.quantity,
@@ -569,94 +893,81 @@ export default function CartPage({
             })}
           </section>
 
-          {/* Order summary */}
-          <aside className="lg:sticky lg:top-24">
+          <aside style={styles.summaryAside}>
             <section
-              aria-labelledby="order-summary-title"
-              className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6"
+              aria-labelledby='order-summary-title'
+              style={styles.summary}
             >
               <h2
-                id="order-summary-title"
-                className="text-lg font-bold text-gray-900"
+                id='order-summary-title'
+                style={styles.summaryTitle}
               >
                 Ringkasan Pesanan
               </h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Periksa kembali pesananmu.
-              </p>
+              <p style={styles.summaryIntro}>Periksa kembali pesananmu.</p>
 
-              <div className="my-5 space-y-4">
-                {/* Item count */}
-                <div className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-gray-500">
-                    Subtotal ({totalItems} item)
-                  </span>
-                  <span className="font-semibold tabular-nums text-gray-900">
+              <div style={styles.summaryRows}>
+                <div style={styles.summaryRow}>
+                  <span>Subtotal ({totalItems} item)</span>
+                  <span style={styles.summaryValue}>
                     {formatPrice(subtotal)}
                   </span>
                 </div>
-
-                {/* Total weight */}
-                <div className="flex items-start justify-between gap-3 text-sm">
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <FiPackage
-                      className="h-4 w-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span>Total berat</span>
-                  </div>
-                  <span className="text-right font-semibold tabular-nums text-gray-900">
+                <div style={styles.summaryRow}>
+                  <span
+                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                  >
+                    <FiPackage aria-hidden='true' /> Total berat
+                  </span>
+                  <span style={{ ...styles.summaryValue, textAlign: 'right' }}>
                     {formatWeight(totalWeight)}
                   </span>
                 </div>
               </div>
 
-              <div className="border-t border-dashed border-gray-200 pt-4">
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <span className="font-semibold text-gray-800">
-                    Total belanja
-                  </span>
-                  <span className="text-xl font-bold tabular-nums text-[#DF401F]">
-                    {formatPrice(subtotal)}
-                  </span>
+              <div style={styles.totalBlock}>
+                <div style={styles.totalRow}>
+                  <span style={styles.totalLabel}>Total belanja</span>
+                  <span style={styles.totalValue}>{formatPrice(subtotal)}</span>
                 </div>
-
                 <button
-                  type="button"
-                  onClick={() => navigate("checkout")}
+                  type='button'
+                  onClick={() => navigate('checkout')}
                   disabled={isBusy || validItems.length === 0}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#DF401F] px-4 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#c9361b] active:scale-[0.99] disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF401F] focus-visible:ring-offset-2"
+                  style={{
+                    ...styles.checkoutButton,
+                    opacity: isBusy || validItems.length === 0 ? 0.5 : 1,
+                    cursor:
+                      isBusy || validItems.length === 0 ?
+                        'not-allowed'
+                      : 'pointer',
+                  }}
                 >
-                  {isBusy ? (
+                  {isBusy ?
                     <>
-                      <FiLoader className="h-4 w-4 animate-spin" />
-                      Memproses...
+                      <FiLoader /> Memproses...
                     </>
-                  ) : (
-                    <>
-                      Lanjut ke Pembayaran
-                      <FiArrowRight className="h-4 w-4" />
+                  : <>
+                      Lanjut ke Pembayaran <FiArrowRight />
                     </>
-                  )}
+                  }
                 </button>
-
                 <button
-                  type="button"
-                  onClick={() => navigate("catalog")}
-                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF401F] focus-visible:ring-offset-2"
+                  type='button'
+                  onClick={() => navigate('catalog')}
+                  style={styles.continueButton}
                 >
-                  <FiArrowLeft className="h-4 w-4" />
-                  Lanjut Belanja
+                  <FiArrowLeft /> Lanjut Belanja
                 </button>
               </div>
-
-              <p className="mt-4 text-center text-xs leading-5 text-gray-400">
+              <p style={styles.footnote}>
                 Biaya pengiriman akan dihitung pada tahap checkout.
               </p>
             </section>
           </aside>
         </div>
-      )}
+      }
+      <style>{`@keyframes cart-spin { to { transform: rotate(360deg); } }`}</style>
     </main>
   )
 }

@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from "react"
+import type { CSSProperties } from "react"
 import { FiMenu, FiShoppingBag, FiX } from "react-icons/fi"
 import type { Page } from "../App"
 import { apiFetch } from "../api/client"
@@ -20,7 +22,9 @@ interface User {
 interface MeResponse {
   success: boolean
   message: string
-  data: { user: User }
+  data: {
+    user: User
+  }
 }
 
 const NAV_LINKS: { label: string; page: Page }[] = [
@@ -35,6 +39,156 @@ const clearSession = () => {
   localStorage.removeItem("user")
 }
 
+const COLORS = {
+  primary: "#DF401F",
+  primaryHover: "#C9361B",
+  text: "#374151",
+  muted: "#6B7280",
+  border: "#E5E7EB",
+  white: "#FFFFFF",
+  hover: "#F9FAFB",
+}
+
+const styles: Record<string, CSSProperties> = {
+  header: {
+    position: "sticky",
+    top: 0,
+    zIndex: 50,
+    width: "100%",
+    backgroundColor: COLORS.white,
+    borderBottom: `1px solid ${COLORS.border}`,
+  },
+
+  container: {
+    maxWidth: "1280px",
+    height: "72px",
+    margin: "0 auto",
+    padding: "0 24px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "16px",
+  },
+
+  logoButton: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+    border: "none",
+    background: "transparent",
+    padding: 0,
+    cursor: "pointer",
+  },
+
+  logo: {
+    height: "56px",
+    width: "auto",
+    objectFit: "contain",
+  },
+
+  desktopNav: {
+    display: "flex",
+    alignItems: "center",
+    gap: "4px",
+  },
+
+  navButton: {
+    padding: "8px 12px",
+    border: "none",
+    background: "transparent",
+    fontSize: "16px",
+    fontWeight: 400,
+    cursor: "pointer",
+    transition: "color 0.2s ease",
+  },
+
+  actions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+  },
+
+  authActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+  },
+
+  authButton: {
+    display: "inline-flex",
+    minHeight: "40px",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "0 16px",
+    borderRadius: "6px",
+    fontSize: "14px",
+    fontWeight: 500,
+    cursor: "pointer",
+    transition: "background-color 0.2s ease",
+  },
+
+  outlineButton: {
+    border: "1px solid #D1D5DB",
+    backgroundColor: COLORS.white,
+    color: "#1F2937",
+  },
+
+  solidButton: {
+    border: "1px solid transparent",
+    backgroundColor: COLORS.primary,
+    color: COLORS.white,
+  },
+
+  iconButton: {
+    position: "relative",
+    display: "flex",
+    width: "40px",
+    height: "40px",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "none",
+    borderRadius: "6px",
+    backgroundColor: "transparent",
+    color: COLORS.text,
+    cursor: "pointer",
+  },
+
+  cartBadge: {
+    position: "absolute",
+    top: "-4px",
+    right: "-4px",
+    minWidth: "20px",
+    height: "20px",
+    padding: "0 4px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "999px",
+    backgroundColor: COLORS.primary,
+    color: COLORS.white,
+    fontSize: "11px",
+    fontWeight: 600,
+  },
+
+  mobileMenu: {
+    borderTop: `1px solid ${COLORS.border}`,
+    backgroundColor: COLORS.white,
+    padding: "8px 16px 16px",
+  },
+
+  mobileNav: {
+    display: "flex",
+    flexDirection: "column",
+  },
+
+  mobileAuthActions: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "8px",
+    marginTop: "16px",
+  },
+}
+
 export default function Navbar({
   currentPage,
   navigate,
@@ -43,29 +197,64 @@ export default function Navbar({
   const [menuOpen, setMenuOpen] = useState(false)
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [isDesktop, setIsDesktop] = useState(
+    typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+  )
+
   const isAdmin = user?.role?.toLowerCase() === "admin"
 
+  // Deteksi ukuran layar
+  useEffect(() => {
+    const handleResize = () => {
+      const desktop = window.innerWidth >= 1024
+      setIsDesktop(desktop)
+
+      if (desktop) {
+        setMenuOpen(false)
+      }
+    }
+
+    window.addEventListener("resize", handleResize)
+
+    return () => {
+      window.removeEventListener("resize", handleResize)
+    }
+  }, [])
+
+  // Periksa autentikasi pengguna
   useEffect(() => {
     let active = true
+
     const checkAuth = async () => {
       if (!localStorage.getItem("token")) {
         setAuthLoading(false)
         return
       }
+
       try {
         const { data } = await apiFetch<MeResponse>("/auth/me")
+
         if (!active) return
+
         setUser(data.user)
         localStorage.setItem("user", JSON.stringify(data.user))
       } catch (error) {
         console.error("Session login tidak valid:", error)
+
         clearSession()
-        if (active) setUser(null)
+
+        if (active) {
+          setUser(null)
+        }
       } finally {
-        if (active) setAuthLoading(false)
+        if (active) {
+          setAuthLoading(false)
+        }
       }
     }
+
     checkAuth()
+
     return () => {
       active = false
     }
@@ -76,10 +265,14 @@ export default function Navbar({
     setMenuOpen(false)
   }
 
+  // Logout pengguna
   const handleLogout = async () => {
     try {
-      if (localStorage.getItem("token"))
-        await apiFetch("/auth/logout", { method: "POST" })
+      if (localStorage.getItem("token")) {
+        await apiFetch("/auth/logout", {
+          method: "POST",
+        })
+      }
     } catch (error) {
       console.error("Logout API error:", error)
     } finally {
@@ -89,69 +282,104 @@ export default function Navbar({
     }
   }
 
-  const authActions = (mobile = false) => {
-    const buttonClass = mobile ? "w-full justify-center" : ""
-    const baseClass =
-      "inline-flex min-h-10 items-center justify-center rounded-md px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#DF401F]"
-    const outlineClass = `${baseClass} border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 ${buttonClass}`
-    const solidClass = `${baseClass} bg-[#DF401F] text-white hover:bg-[#C9361B] ${buttonClass}`
+  // Styling tombol autentikasi
+  const getAuthButtonStyle = (
+    type: "outline" | "solid",
+    mobile = false
+  ): CSSProperties => ({
+    ...styles.authButton,
+    ...(type === "outline"
+      ? styles.outlineButton
+      : styles.solidButton),
+    ...(mobile ? { width: "100%" } : {}),
+  })
 
-    if (!user)
+  // Tombol autentikasi
+  const authActions = (mobile = false) => {
+    if (!user) {
       return (
         <>
           <button
             onClick={() => handleNavigate("login")}
-            className={outlineClass}
+            style={getAuthButtonStyle("outline", mobile)}
           >
             Masuk
           </button>
+
           <button
             onClick={() => handleNavigate("register")}
-            className={solidClass}
+            style={getAuthButtonStyle("solid", mobile)}
           >
             Daftar
           </button>
         </>
       )
-    if (isAdmin)
+    }
+
+    if (isAdmin) {
       return (
         <button
           onClick={() => handleNavigate("admin")}
-          className={outlineClass}
+          style={getAuthButtonStyle("outline", mobile)}
         >
           Admin
         </button>
       )
+    }
+
     return (
       <>
         <button
           onClick={() => handleNavigate("dashboard")}
-          className={outlineClass}
+          style={getAuthButtonStyle("outline", mobile)}
         >
           Profil
         </button>
-        <button onClick={handleLogout} className={solidClass}>
+
+        <button
+          onClick={handleLogout}
+          style={getAuthButtonStyle("solid", mobile)}
+        >
           Keluar
         </button>
       </>
     )
   }
 
+  // Navigasi halaman
   const navLinks = (mobile = false) =>
     NAV_LINKS.map(({ label, page }) => {
       const active = currentPage === page
+
+      const navStyle: CSSProperties = {
+        ...styles.navButton,
+        ...(mobile
+          ? {
+              width: "100%",
+              padding: "12px 4px",
+              textAlign: "left",
+              borderBottom: "1px solid #F3F4F6",
+            }
+          : {}),
+        color: active ? COLORS.primary : COLORS.muted,
+      }
+
       return (
         <button
           key={page}
           onClick={() => handleNavigate(page)}
           aria-current={active ? "page" : undefined}
-          className={`${
-            mobile
-              ? "w-full border-b border-gray-100 px-1 py-3 text-left"
-              : "px-3 py-2"
-          } text-sm font-medium transition-colors ${
-            active ? "text-[#DF401F]" : "text-gray-600 hover:text-gray-900"
-          }`}
+          style={navStyle}
+          onMouseEnter={(e) => {
+            if (!active) {
+              e.currentTarget.style.color = "#111827"
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!active) {
+              e.currentTarget.style.color = COLORS.muted
+            }
+          }}
         >
           {label}
         </button>
@@ -159,61 +387,100 @@ export default function Navbar({
     })
 
   return (
-    <header className="sticky top-0 z-50 border-b border-gray-200 bg-white">
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header style={styles.header}>
+      <div
+        style={{
+          ...styles.container,
+          padding: isDesktop ? "0 24px" : "0 16px",
+        }}
+      >
+        {/* Logo */}
         <button
           onClick={() => handleNavigate("home")}
           aria-label="Wicaksono Store, beranda"
-          className="shrink-0"
+          style={styles.logoButton}
         >
           <img
             src="/images/logo/wicaksono_logo_2.webp"
             alt="Wicaksono Store"
-            className="h-14 w-auto object-contain"
+            style={styles.logo}
           />
         </button>
 
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden items-center gap-1 lg:flex"
-        >
-          {navLinks()}
-        </nav>
+        {/* Navigasi Desktop */}
+        {isDesktop && (
+          <nav
+            aria-label="Navigasi utama"
+            style={styles.desktopNav}
+          >
+            {navLinks()}
+          </nav>
+        )}
 
-        <div className="flex items-center gap-2">
+        {/* Action Buttons */}
+        <div style={styles.actions}>
+          {/* Keranjang */}
           <button
             onClick={() => handleNavigate("cart")}
             aria-label={`Keranjang, ${cartCount} produk`}
-            className="relative flex h-10 w-10 items-center justify-center rounded-md text-gray-700 hover:bg-gray-50 hover:text-[#DF401F]"
+            style={styles.iconButton}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = COLORS.hover
+              e.currentTarget.style.color = COLORS.primary
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = "transparent"
+              e.currentTarget.style.color = COLORS.text
+            }}
           >
             <FiShoppingBag size={20} />
+
             {cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#DF401F] px-1 text-[11px] font-semibold text-white">
+              <span style={styles.cartBadge}>
                 {cartCount > 9 ? "9+" : cartCount}
               </span>
             )}
           </button>
-          {!authLoading && (
-            <div className="hidden items-center gap-2 lg:flex">
+
+          {/* Autentikasi Desktop */}
+          {!authLoading && isDesktop && (
+            <div style={styles.authActions}>
               {authActions()}
             </div>
           )}
-          <button
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-            aria-expanded={menuOpen}
-            className="flex h-10 w-10 items-center justify-center rounded-md text-gray-700 hover:bg-gray-50 lg:hidden"
-          >
-            {menuOpen ? <FiX size={21} /> : <FiMenu size={21} />}
-          </button>
+
+          {/* Tombol Menu Mobile */}
+          {!isDesktop && (
+            <button
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={menuOpen}
+              style={styles.iconButton}
+            >
+              {menuOpen ? (
+                <FiX size={21} />
+              ) : (
+                <FiMenu size={21} />
+              )}
+            </button>
+          )}
         </div>
       </div>
 
-      {menuOpen && (
-        <div className="border-t border-gray-100 bg-white px-4 pb-4 pt-2 lg:hidden">
-          <nav aria-label="Navigasi seluler">{navLinks(true)}</nav>
+      {/* Menu Mobile */}
+      {!isDesktop && menuOpen && (
+        <div style={styles.mobileMenu}>
+          <nav
+            aria-label="Navigasi seluler"
+            style={styles.mobileNav}
+          >
+            {navLinks(true)}
+          </nav>
+
           {!authLoading && (
-            <div className="mt-4 flex flex-col gap-2">{authActions(true)}</div>
+            <div style={styles.mobileAuthActions}>
+              {authActions(true)}
+            </div>
           )}
         </div>
       )}
