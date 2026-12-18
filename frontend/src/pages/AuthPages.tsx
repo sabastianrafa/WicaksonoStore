@@ -1,579 +1,407 @@
-import { useEffect, useRef, useState } from "react"
-import type { Page } from "../App"
-import { apiFetch } from "../api/client"
+import { useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
+import type { Page } from '../App'
+import { apiFetch } from '../api/client'
+import { saveAuthSession } from '../auth/session'
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (options: {
-            client_id: string
-            callback: (response: { credential: string }) => void
-          }) => void
-          renderButton: (
-            element: HTMLElement,
-            options: {
-              theme: string
-              size: string
-              width: number
-              text: string
-            },
-          ) => void
-        }
-      }
-    }
-  }
-}
-
-/* =========================================================
-   SESSION
-========================================================= */
+// =========================================================
+// TYPES
+// =========================================================
 
 interface AuthUser {
+  id?: number
   name?: string
   email: string
   phone?: string
   role: string
 }
 
-/*
-| apiFetch mengembalikan seluruh body response Laravel:
-|   { success, message, data: { user, token } }
-| Jadi payload-nya berada di property `data`, bukan di level atas.
-*/
 interface AuthPayload {
   user: AuthUser
   token: string
 }
 
 interface AuthResponse {
+  success?: boolean
+  message?: string
   data: AuthPayload
 }
 
-/** Simpan seluruh key sesi di satu tempat (login, register, Google). */
-function saveSession({ user, token }: AuthPayload) {
-  localStorage.setItem("token", token)
-  localStorage.setItem("authRole", user.role)
-  localStorage.setItem("userName", user.name || "")
-  localStorage.setItem("userEmail", user.email)
-  localStorage.setItem("userPhone", user.phone || "")
-}
-
-/**
- * apiFetch sudah melempar Error berisi pesan, tapi validasi Laravel
- * mengirim beberapa field sekaligus. dulu hanya errors.email yang
- * ditampilkan, jadi error password/nama/phone ikut hilang.
- */
-function readApiError(error: unknown, fallback: string): string {
-  if (!(error instanceof Error)) return fallback
-
-  return error.message || fallback
-}
-
-/* =========================================================
-   GOOGLE LOGIN
-========================================================= */
-
-function GoogleAuthButton({
-  navigate,
-  text,
-}: {
-  navigate: (page: Page) => void
-  text: string
-}) {
-  const buttonRef = useRef<HTMLDivElement>(null)
-  const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-
-  useEffect(() => {
-    if (!clientId || !buttonRef.current) return
-
-    const renderGoogleButton = () => {
-      if (!window.google || !buttonRef.current) return
-
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async ({ credential }) => {
-          try {
-            const result = await apiFetch<AuthResponse>("/auth/google", {
-              method: "POST",
-              body: JSON.stringify({ credential }),
-            })
-
-            saveSession(result.data)
-
-            navigate(result.data.user.role === "admin" ? "admin" : "dashboard")
-          } catch (error) {
-            /*
-            | Backend belum punya endpoint /api/auth/google, jadi 404
-            | akan muncul kalau GOOGLE_CLIENT_ID sempat diisi. Beri
-            | pesan yang jelas, bukan "404 not found" mentah.
-            */
-            const message =
-              error instanceof Error && error.message.includes("404")
-                ? "Login Google belum tersedia di server."
-                : readApiError(error, "Login Google gagal.")
-
-            window.alert(message)
-          }
-        },
-      })
-
-      buttonRef.current.innerHTML = ""
-
-      window.google.accounts.id.renderButton(buttonRef.current, {
-        theme: "outline",
-        size: "large",
-        width: Math.min(360, buttonRef.current.clientWidth || 360),
-        text,
-      })
-    }
-
-    if (window.google) {
-      renderGoogleButton()
-      return
-    }
-
-    const script = document.createElement("script")
-    script.src = "https://accounts.google.com/gsi/client"
-    script.async = true
-    script.defer = true
-    script.onload = renderGoogleButton
-    document.head.appendChild(script)
-  }, [clientId, navigate, text])
-
-  if (!clientId) {
-    return (
-      <div
-        style={{
-          color: "#9CA3AF",
-          fontSize: "0.78rem",
-          textAlign: "center",
-        }}
-      >
-        Google Login belum dikonfigurasi.
-      </div>
-    )
+interface RegisterResponse {
+  success?: boolean
+  message?: string
+  data: {
+    email: string
+    requires_verification: boolean
   }
+}
 
+interface AuthPageProps {
+  navigate: (page: Page) => void
+}
+
+// =========================================================
+// TAILWIND CLASSES
+// Warna utama: #DF401F (hover: #C93619)
+// =========================================================
+
+const cx = {
+  label: 'mb-2 block text-xs font-medium text-[#3F4650]',
+
+  input:
+    'block h-[49px] w-full rounded-[10px] border border-[#E6E7EA] bg-[#FAFAFA] px-[15px] ' +
+    'text-xs text-[#252B35] outline-none placeholder:text-[#A7ADB5] ' +
+    'transition-[border-color,background-color,box-shadow] duration-200 motion-reduce:transition-none ' +
+    'hover:border-[#D5D7DB] ' +
+    'focus:border-[#DF401F] focus:bg-white focus:ring-[3px] focus:ring-[#DF401F]/10 ' +
+    '[&:-webkit-autofill]:[-webkit-text-fill-color:#252B35] ' +
+    '[&:-webkit-autofill]:[transition:background-color_9999s_ease-in-out_0s]',
+
+  link:
+    'cursor-pointer border-0 bg-transparent p-0 font-medium text-[#DF401F] ' +
+    'hover:text-[#C93619] hover:underline',
+
+  submit:
+    'min-h-[50px] w-full cursor-pointer rounded-[10px] bg-[#DF401F] px-4 py-[13px] ' +
+    'text-[13px] font-medium text-white transition duration-200 motion-reduce:transition-none ' +
+    'enabled:hover:-translate-y-px enabled:hover:bg-[#C93619] ' +
+    'enabled:hover:shadow-[0_7px_18px_rgba(223,64,31,0.2)] ' +
+    'disabled:cursor-not-allowed disabled:opacity-60',
+
+  form: 'grid gap-[19px] max-[640px]:gap-[17px]',
+
+  footer: 'mt-[5px] text-center text-[11px] leading-[1.8] text-[#818891]',
+
+  message: {
+    error:
+      'rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-[14px] py-3 text-xs leading-[1.6] text-[#991B1B]',
+    success:
+      'rounded-[10px] border border-[#BBF7D0] bg-[#F0FDF4] px-[14px] py-3 text-xs leading-[1.6] text-[#166534]',
+  },
+}
+
+// =========================================================
+// HELPERS
+// =========================================================
+
+function getErrorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback
+}
+
+// =========================================================
+// AUTH LAYOUT
+// =========================================================
+
+function AuthLayout({
+  title,
+  subtitle,
+  children,
+  navigate,
+}: {
+  title: string
+  subtitle: string
+  children: ReactNode
+  navigate: (page: Page) => void
+}) {
   return (
-    <div
-      ref={buttonRef}
-      style={{
-        display: "flex",
-        justifyContent: "center",
-        width: "100%",
-        minHeight: 40,
-      }}
-    />
+    <div className="grid min-h-screen grid-cols-[46%_54%] bg-[#FFFCFA] font-['Poppins',sans-serif] text-[#252B35] antialiased max-[900px]:grid-cols-[40%_60%] max-[640px]:flex max-[640px]:flex-col">
+      {/* ================= LEFT BRAND PANEL ================= */}
+      <div className='relative flex min-h-screen items-center justify-center overflow-hidden bg-[linear-gradient(145deg,#FFF8F4_0%,#FFF0E9_55%,#FBE7DE_100%)] px-[45px] py-[55px] text-center max-[900px]:px-6 max-[900px]:py-[30px] max-[640px]:min-h-[225px] max-[640px]:px-5 max-[640px]:py-[25px]'>
+        {/* Watermark */}
+        <div className="pointer-events-none absolute inset-0 bg-[url('/images/logo/wicaksono_logo_1.webp')] bg-[length:78%_auto] bg-center bg-no-repeat opacity-[0.04] max-[640px]:bg-[length:55%_auto]" />
+
+        {/* Decorative circles */}
+        <div className='pointer-events-none absolute -left-[180px] -top-[230px] h-[420px] w-[420px] rounded-full border border-[#DF401F]/[0.12]' />
+        <div className='pointer-events-none absolute -bottom-[200px] -right-[150px] h-[350px] w-[350px] rounded-full border border-[#DF401F]/[0.12]' />
+
+        <div className='relative z-[2] w-full max-w-[410px]'>
+          <div className='mx-auto mb-[30px] flex min-h-[115px] w-full max-w-[360px] items-center justify-center p-[10px] max-[900px]:max-w-[270px] max-[640px]:mb-3 max-[640px]:min-h-[65px] max-[640px]:max-w-[190px] max-[640px]:px-[14px] max-[640px]:py-[9px]'>
+            <img
+              src='/images/logo/wicaksono_logo_2.webp'
+              alt='Logo Wicaksono Store'
+              className='block max-h-[110px] w-full max-w-[340px] object-contain max-[640px]:max-h-[48px]'
+            />
+          </div>
+
+          <p className='mx-auto max-w-[350px] text-[13px] leading-[1.9] text-[#77716E] max-[640px]:max-w-[300px] max-[640px]:text-[11px] max-[640px]:leading-[1.6]'>
+            Temukan berbagai oleh-oleh khas Malang yang lezat dan autentik,
+            dikirim langsung ke pintumu.
+          </p>
+
+          <div className='mx-auto mt-7 h-[3px] w-[42px] rounded-[10px] bg-[#DF401F] max-[640px]:hidden' />
+
+          <div className='mt-5 text-[10px] font-medium uppercase tracking-[2px] text-[#9A7770] max-[640px]:hidden'>
+            Oleh-Oleh Khas Malang
+          </div>
+        </div>
+      </div>
+
+      {/* ================= RIGHT FORM PANEL ================= */}
+      <section className='flex min-h-screen min-w-0 items-center justify-center bg-[#FFFCFA] px-[35px] py-[45px] max-[900px]:px-[22px] max-[900px]:py-[30px] max-[640px]:min-h-[calc(100vh-225px)] max-[640px]:items-start max-[640px]:px-4 max-[640px]:pb-[35px] max-[640px]:pt-[22px]'>
+        <div className='w-full max-w-[450px] rounded-[20px] border border-[#F0EAE6] bg-white p-[42px] shadow-[0_15px_55px_rgba(65,35,25,0.055)] max-[900px]:px-[27px] max-[900px]:py-8 max-[640px]:max-w-[460px] max-[640px]:rounded-2xl max-[640px]:px-[21px] max-[640px]:py-[25px] max-[640px]:shadow-none max-[360px]:px-[17px] max-[360px]:py-[22px]'>
+          <button
+            type='button'
+            onClick={() => navigate('home')}
+            className='mb-[34px] inline-flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs font-medium text-[#77716E] transition-colors duration-200 hover:text-[#DF401F] max-[640px]:mb-[25px]'
+          >
+            <span>&larr;</span>
+            <span>Beranda</span>
+          </button>
+
+          <h1 className='mb-[9px] text-[29px] font-medium leading-[1.3] tracking-[-0.8px] text-[#252B35] max-[640px]:text-[25px] max-[360px]:text-[23px]'>
+            {title}
+          </h1>
+
+          <p className='mb-[30px] text-xs leading-[1.8] text-[#858B94] max-[640px]:mb-[25px]'>
+            {subtitle}
+          </p>
+
+          {children}
+        </div>
+      </section>
+    </div>
   )
 }
 
-/* =========================================================
-   LOGIN
-========================================================= */
+// =========================================================
+// SHARED COMPONENTS
+// =========================================================
 
-export function LoginPage({ navigate }: { navigate: (page: Page) => void }) {
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+function Message({
+  type,
+  children,
+}: {
+  type: 'error' | 'success'
+  children: ReactNode
+}) {
+  return (
+    <div
+      role={type === 'error' ? 'alert' : 'status'}
+      className={cx.message[type]}
+    >
+      {children}
+    </div>
+  )
+}
+
+function PasswordField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoComplete,
+  show,
+  onToggle,
+  minLength,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  autoComplete: string
+  show: boolean
+  onToggle: () => void
+  minLength?: number
+}) {
+  return (
+    <div className='min-w-0'>
+      <label className={cx.label}>{label}</label>
+
+      <div className='relative'>
+        <input
+          className={`${cx.input} pr-[85px]`}
+          type={show ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          minLength={minLength}
+          required
+        />
+
+        <button
+          type='button'
+          onClick={onToggle}
+          aria-label={show ? 'Sembunyikan password' : 'Tampilkan password'}
+          className='absolute right-[13px] top-1/2 -translate-y-1/2 cursor-pointer border-0 bg-transparent p-[5px] text-[11px] font-medium text-[#DF401F] hover:underline'
+        >
+          {show ? 'Sembunyikan' : 'Lihat'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// =========================================================
+// LOGIN PAGE
+// ========================================================= 
+
+export function LoginPage({ navigate }: AuthPageProps) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(false)
-  const [showPass, setShowPass] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const handleLogin = async () => {
-    setError("")
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    setError('')
     setLoading(true)
 
     try {
-      // Pakai apiFetch, bukan fetch ke URL hardcoded, supaya ikut
-      // VITE_API_URL seperti halaman lain.
-      const result = await apiFetch<AuthResponse>("/auth/login", {
-        method: "POST",
+      const result = await apiFetch<AuthResponse>('/auth/login', {
+        method: 'POST',
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           password,
+          remember,
         }),
       })
 
-      if (remember) {
-        localStorage.setItem("rememberMe", "true")
-      } else {
-        localStorage.removeItem("rememberMe")
-      }
+      saveAuthSession(result.data.user, result.data.token, remember)
 
-      saveSession(result.data)
-
-      navigate(result.data.user.role === "admin" ? "admin" : "dashboard")
+      navigate(result.data.user.role === 'admin' ? 'admin' : 'dashboard')
     } catch (err) {
-      setError(readApiError(err, "Login gagal. Coba lagi."))
+      setError(
+        getErrorMessage(
+          err,
+          'Login gagal. Silakan periksa email dan password.',
+        ),
+      )
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div
-      className="auth-layout"
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        background: "#F9FAFB",
-      }}
+    <AuthLayout
+      title='Masuk'
+      subtitle='Masuk ke akun Wicaksono Store untuk melanjutkan belanja.'
+      navigate={navigate}
     >
-      {/* Left visual */}
-      <div
-        className="auth-visual"
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          background:
-            'linear-gradient(135deg, rgba(17, 24, 39, 0.72), rgba(17, 24, 39, 0.38)), url("/images/gambar.jpg") center / cover no-repeat',
-          padding: 48,
-          position: "relative",
-          overflow: "hidden",
-        }}
+      <form
+        onSubmit={handleLogin}
+        className={cx.form}
       >
-        <div
-          className="auth-form-panel auth-panel"
-          style={{
-            position: "relative",
-            textAlign: "center",
-            color: "white",
-            zIndex: 1,
-          }}
-        >
-          {/* <img
-            src="/images/logo/wicaksono_logo_1.webp"
-            alt="Logo Wicaksono"
-            style={{
-              width: 96,
-              height: 96,
-              objectFit: 'contain',
-              marginBottom: 16,
-            }}
-          /> */}
+        {error && <Message type='error'>{error}</Message>}
 
-          <h2
-            style={{
-              fontSize: "2rem",
-              fontWeight: 800,
-              margin: "0 0 12px",
-            }}
-          >
-            Selamat Datang!
-          </h2>
+        {/* EMAIL */}
+        <div className='min-w-0'>
+          <label className={cx.label}>Email</label>
 
-          <p
-            style={{
-              opacity: 0.85,
-              lineHeight: 1.7,
-              maxWidth: 320,
-              fontSize: "0.95rem",
-            }}
-          >
-            Masuk dan temukan berbagai oleh-oleh khas Malang yang lezat dan
-            autentik, dikirim langsung ke pintumu.
-          </p>
+          <input
+            className={cx.input}
+            type='email'
+            autoComplete='email'
+            placeholder='contoh@email.com'
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
         </div>
-      </div>
 
-      {/* Right form */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 48,
-        }}
-      >
-        <div style={{ width: "100%", maxWidth: 400 }}>
+        {/* PASSWORD */}
+        <PasswordField
+          label='Password'
+          value={password}
+          onChange={setPassword}
+          placeholder='Masukkan password'
+          autoComplete='current-password'
+          show={showPassword}
+          onToggle={() => setShowPassword((value) => !value)}
+        />
+
+        {/* REMEMBER AND FORGOT */}
+        <div className='flex flex-wrap items-center justify-between gap-3 max-[360px]:items-start'>
+          <label className='inline-flex cursor-pointer items-center gap-2 text-[11px] text-[#626B75]'>
+            <input
+              type='checkbox'
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className='m-0 h-[15px] w-[15px] cursor-pointer accent-[#DF401F]'
+            />
+            Ingat saya
+          </label>
+
           <button
-            onClick={() => navigate("home")}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              color: "#DF401F",
-              fontFamily: "Poppins",
-              marginBottom: 24,
-              fontSize: "0.85rem",
-            }}
+            type='button'
+            className={`${cx.link} text-[11px]`}
+            onClick={() => navigate('forgot-password')}
           >
-            ← Kembali ke Beranda
+            Lupa password?
           </button>
-
-          <h1
-            style={{
-              fontSize: "1.8rem",
-              fontWeight: 800,
-              color: "#1F2937",
-              margin: "0 0 6px",
-            }}
-          >
-            Masuk
-          </h1>
-
-          <p
-            style={{
-              color: "#6B7280",
-              margin: "0 0 28px",
-              fontSize: "0.875rem",
-            }}
-          >
-            Belum punya akun?{" "}
-            <button
-              onClick={() => navigate("register")}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: "#DF401F",
-                fontFamily: "Poppins",
-                fontWeight: 600,
-              }}
-            >
-              Daftar sekarang
-            </button>
-          </p>
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void handleLogin()
-            }}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            {error && (
-              <div
-                style={{
-                  background: "#FEE2E2",
-                  border: "1px solid #FCA5A5",
-                  color: "#991B1B",
-                  borderRadius: 10,
-                  padding: "10px 12px",
-                  fontSize: "0.8rem",
-                  fontWeight: 600,
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  fontWeight: 600,
-                  fontSize: "0.85rem",
-                  color: "#374151",
-                  marginBottom: 6,
-                }}
-              >
-                Email
-              </label>
-
-              <input
-                className="input-field"
-                type="email"
-                placeholder="contoh@email.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </div>
-
-            <div>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: 6,
-                }}
-              >
-                <label
-                  style={{
-                    fontWeight: 600,
-                    fontSize: "0.85rem",
-                    color: "#374151",
-                  }}
-                >
-                  Password
-                </label>
-
-                <button
-                  type="button"
-                  style={{
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    color: "#DF401F",
-                    fontSize: "0.8rem",
-                    fontFamily: "Poppins",
-                  }}
-                >
-                  Lupa password?
-                </button>
-              </div>
-
-              <div style={{ position: "relative" }}>
-                <input
-                  className="input-field"
-                  type={showPass ? "text" : "password"}
-                  placeholder="Masukkan password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  style={{ paddingRight: 40 }}
-                  required
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  style={{
-                    position: "absolute",
-                    right: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    fontSize: 16,
-                    color: "#9CA3AF",
-                  }}
-                >
-                  {showPass ? "🙈" : "👁️"}
-                </button>
-              </div>
-            </div>
-
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                cursor: "pointer",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(event) => setRemember(event.target.checked)}
-                style={{
-                  accentColor: "#DF401F",
-                  width: 16,
-                  height: 16,
-                }}
-              />
-
-              <span
-                style={{
-                  fontSize: "0.85rem",
-                  color: "#374151",
-                }}
-              >
-                Ingat saya selama 30 hari
-              </span>
-            </label>
-
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={loading}
-              style={{
-                padding: "13px",
-                fontSize: "0.95rem",
-                opacity: loading ? 0.6 : 1,
-              }}
-            >
-              {loading ? "Memproses..." : "Masuk ke Akun"}
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-              }}
-            >
-              <div
-                style={{
-                  flex: 1,
-                  height: 1,
-                  background: "#E5E7EB",
-                }}
-              />
-
-              <span
-                style={{
-                  color: "#9CA3AF",
-                  fontSize: "0.8rem",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                atau masuk dengan
-              </span>
-
-              <div
-                style={{
-                  flex: 1,
-                  height: 1,
-                  background: "#E5E7EB",
-                }}
-              />
-            </div>
-
-            <GoogleAuthButton navigate={navigate} text="signin_with" />
-          </form>
         </div>
-      </div>
-    </div>
+
+        {/* SUBMIT */}
+        <button
+          className={cx.submit}
+          type='submit'
+          disabled={loading}
+        >
+          {loading ? 'Memproses...' : 'Masuk ke Akun'}
+        </button>
+
+        {/* REGISTER */}
+        <p className={cx.footer}>
+          Belum punya akun?{' '}
+          <button
+            type='button'
+            className={cx.link}
+            onClick={() => navigate('register')}
+          >
+            Daftar sekarang
+          </button>
+        </p>
+      </form>
+    </AuthLayout>
   )
 }
 
-/* =========================================================
-   REGISTER
-========================================================= */
+// =========================================================
+// REGISTER PAGE
+// =========================================================
 
-export function RegisterPage({ navigate }: { navigate: (page: Page) => void }) {
+export function RegisterPage({ navigate }: AuthPageProps) {
+  const routerNavigate = useNavigate()
+
   const [form, setForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirm: "",
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirm: '',
   })
 
-  const [showPass, setShowPass] = useState(false)
-  const [error, setError] = useState("")
-  const [success, setSuccess] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const update = (field: string, val: string) =>
-    setForm((f) => ({ ...f, [field]: val }))
+  const update = (field: keyof typeof form, value: string) => {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }))
+  }
 
-  const handleRegister = async () => {
-    setError("")
-    setSuccess("")
+  const handleRegister = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+
+    setError('')
 
     if (form.password !== form.confirm) {
-      setError("Password tidak cocok.")
+      setError('Password dan konfirmasi password tidak cocok.')
       return
     }
 
     setLoading(true)
 
     try {
-      const result = await apiFetch<AuthResponse>("/auth/register", {
-        method: "POST",
+      const result = await apiFetch<RegisterResponse>('/auth/register', {
+        method: 'POST',
         body: JSON.stringify({
           name: form.name.trim(),
           email: form.email.trim().toLowerCase(),
@@ -583,431 +411,118 @@ export function RegisterPage({ navigate }: { navigate: (page: Page) => void }) {
         }),
       })
 
-      saveSession(result.data)
+      const registeredEmail =
+        result.data.email || form.email.trim().toLowerCase()
 
-      setSuccess("Registrasi berhasil. Anda akan masuk ke halaman dashboard.")
-
-      setTimeout(() => navigate("dashboard"), 800)
+      // Lanjut ke verifikasi OTP
+      routerNavigate(`/verify-otp?email=${encodeURIComponent(registeredEmail)}`)
     } catch (err) {
-      setError(readApiError(err, "Registrasi gagal. Coba lagi."))
+      setError(getErrorMessage(err, 'Registrasi gagal. Silakan coba kembali.'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div
-      className="auth-layout"
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        background: "#F9FAFB",
-      }}
+    <AuthLayout
+      title='Buat Akun'
+      subtitle='Daftar untuk menikmati berbagai produk oleh-oleh khas Malang.'
+      navigate={navigate}
     >
-      {/* Left visual */}
-      <div
-        className="auth-visual"
-        style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          background:
-            "linear-gradient(rgba(22, 101, 52, 0.48), rgba(21, 128, 61, 0.58))",
-          padding: 48,
-          position: "relative",
-          overflow: "hidden",
-        }}
+      <form
+        onSubmit={handleRegister}
+        className={cx.form}
       >
-        <div
-          className="auth-form-panel auth-panel"
-          style={{
-            position: "absolute",
-            top: -80,
-            right: -80,
-            width: 280,
-            height: 280,
-            borderRadius: "50%",
-            background: "rgba(255,255,255,0.08)",
-          }}
+        {error && <Message type='error'>{error}</Message>}
+
+        {/* NAME */}
+        <div className='min-w-0'>
+          <label className={cx.label}>Nama Lengkap</label>
+
+          <input
+            className={cx.input}
+            type='text'
+            autoComplete='name'
+            placeholder='Masukkan nama lengkap'
+            value={form.name}
+            onChange={(e) => update('name', e.target.value)}
+            required
+          />
+        </div>
+
+        {/* EMAIL */}
+        <div className='min-w-0'>
+          <label className={cx.label}>Email</label>
+
+          <input
+            className={cx.input}
+            type='email'
+            autoComplete='email'
+            placeholder='contoh@email.com'
+            value={form.email}
+            onChange={(e) => update('email', e.target.value)}
+            required
+          />
+        </div>
+
+        {/* PHONE */}
+        <div className='min-w-0'>
+          <label className={cx.label}>Nomor HP</label>
+
+          <input
+            className={cx.input}
+            type='tel'
+            autoComplete='tel'
+            placeholder='08xxxxxxxxxx'
+            value={form.phone}
+            onChange={(e) => update('phone', e.target.value)}
+          />
+        </div>
+
+        {/* PASSWORD */}
+        <PasswordField
+          label='Password'
+          value={form.password}
+          onChange={(value) => update('password', value)}
+          placeholder='Minimal 8 karakter'
+          autoComplete='new-password'
+          show={showPassword}
+          onToggle={() => setShowPassword((value) => !value)}
+          minLength={8}
         />
 
-        <div
-          style={{
-            position: "relative",
-            textAlign: "center",
-            color: "white",
-            zIndex: 1,
-          }}
+        {/* CONFIRM PASSWORD */}
+        <PasswordField
+          label='Konfirmasi Password'
+          value={form.confirm}
+          onChange={(value) => update('confirm', value)}
+          placeholder='Masukkan ulang password'
+          autoComplete='new-password'
+          show={showConfirm}
+          onToggle={() => setShowConfirm((value) => !value)}
+        />
+
+        {/* SUBMIT */}
+        <button
+          className={`${cx.submit} mt-1`}
+          type='submit'
+          disabled={loading}
         >
-          <div style={{ fontSize: 64, marginBottom: 16 }}>🛍️</div>
+          {loading ? 'Mengirim...' : 'Daftar dan Kirim OTP'}
+        </button>
 
-          <h2
-            style={{
-              fontSize: "2rem",
-              fontWeight: 800,
-              margin: "0 0 12px",
-            }}
-          >
-            Bergabung Sekarang!
-          </h2>
-
-          <p
-            style={{
-              opacity: 0.85,
-              lineHeight: 1.7,
-              maxWidth: 320,
-              fontSize: "0.95rem",
-            }}
-          >
-            Daftar gratis dan dapatkan diskon 10% untuk pembelian pertama.
-            Ribuan produk khas Malang menunggumu!
-          </p>
-
-          <div
-            style={{
-              marginTop: 32,
-              background: "rgba(255,255,255,0.15)",
-              borderRadius: 12,
-              padding: "16px 24px",
-            }}
-          >
-            <div style={{ fontWeight: 700, fontSize: "1.1rem" }}>
-              Kode Promo Baru
-            </div>
-
-            <div
-              style={{
-                fontSize: "1.8rem",
-                fontWeight: 900,
-                letterSpacing: 4,
-                marginTop: 4,
-              }}
-            >
-              MALANG10
-            </div>
-
-            <div
-              style={{
-                fontSize: "0.8rem",
-                opacity: 0.8,
-                marginTop: 4,
-              }}
-            >
-              Hemat 10% pembelian pertama
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right form */}
-      <div
-        style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 48,
-        }}
-      >
-        <div style={{ width: "100%", maxWidth: 400 }}>
+        {/* LOGIN */}
+        <p className={cx.footer}>
+          Sudah punya akun?{' '}
           <button
-            onClick={() => navigate("home")}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              color: "#DF401F",
-              fontFamily: "Poppins",
-              marginBottom: 24,
-              fontSize: "0.85rem",
-            }}
+            type='button'
+            className={cx.link}
+            onClick={() => navigate('login')}
           >
-            ← Kembali ke Beranda
+            Masuk di sini
           </button>
-
-          <h1
-            style={{
-              fontSize: "1.8rem",
-              fontWeight: 800,
-              color: "#1F2937",
-              margin: "0 0 6px",
-            }}
-          >
-            Buat Akun
-          </h1>
-
-          <p
-            style={{
-              color: "#6B7280",
-              margin: "0 0 28px",
-              fontSize: "0.875rem",
-            }}
-          >
-            Sudah punya akun?{" "}
-            <button
-              onClick={() => navigate("login")}
-              style={{
-                background: "none",
-                border: "none",
-                cursor: "pointer",
-                color: "#DF401F",
-                fontFamily: "Poppins",
-                fontWeight: 600,
-              }}
-            >
-              Masuk di sini
-            </button>
-          </p>
-
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              void handleRegister()
-            }}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: 14,
-            }}
-          >
-            {error && (
-              <div
-                style={{
-                  background: "#FEE2E2",
-                  border: "1px solid #FCA5A5",
-                  color: "#991B1B",
-                  borderRadius: 10,
-                  padding: "10px 12px",
-                  fontSize: "0.8rem",
-                  fontWeight: 600,
-                }}
-              >
-                {error}
-              </div>
-            )}
-
-            {success && (
-              <div
-                style={{
-                  background: "#DCFCE7",
-                  border: "1px solid #86EFAC",
-                  color: "#166534",
-                  borderRadius: 10,
-                  padding: "10px 12px",
-                  fontSize: "0.8rem",
-                  fontWeight: 600,
-                }}
-              >
-                {success}
-              </div>
-            )}
-
-            {[
-              {
-                field: "name",
-                label: "Nama Lengkap",
-                type: "text",
-                placeholder: "Nama lengkap sesuai KTP",
-              },
-              {
-                field: "email",
-                label: "Email",
-                type: "email",
-                placeholder: "contoh@email.com",
-              },
-              {
-                field: "phone",
-                label: "Nomor HP",
-                type: "tel",
-                placeholder: "08xx-xxxx-xxxx",
-              },
-            ].map(({ field, label, type, placeholder }) => (
-              <div key={field}>
-                <label
-                  style={{
-                    display: "block",
-                    fontWeight: 600,
-                    fontSize: "0.85rem",
-                    color: "#374151",
-                    marginBottom: 6,
-                  }}
-                >
-                  {label}
-                </label>
-
-                <input
-                  className="input-field"
-                  type={type}
-                  placeholder={placeholder}
-                  value={form[(field as keyof typeof form)]}
-                  onChange={(event) => update(field, event.target.value)}
-                  required={field !== "phone"}
-                />
-              </div>
-            ))}
-
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  fontWeight: 600,
-                  fontSize: "0.85rem",
-                  color: "#374151",
-                  marginBottom: 6,
-                }}
-              >
-                Password
-              </label>
-
-              <div style={{ position: "relative" }}>
-                <input
-                  className="input-field"
-                  type={showPass ? "text" : "password"}
-                  placeholder="Min. 8 karakter"
-                  value={form.password}
-                  onChange={(event) => update("password", event.target.value)}
-                  style={{ paddingRight: 40 }}
-                  required
-                  minLength={8}
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPass(!showPass)}
-                  style={{
-                    position: "absolute",
-                    right: 12,
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    fontSize: 16,
-                    color: "#9CA3AF",
-                  }}
-                >
-                  {showPass ? "🙈" : "👁️"}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label
-                style={{
-                  display: "block",
-                  fontWeight: 600,
-                  fontSize: "0.85rem",
-                  color: "#374151",
-                  marginBottom: 6,
-                }}
-              >
-                Konfirmasi Password
-              </label>
-
-              <input
-                className="input-field"
-                type="password"
-                placeholder="Ulangi password"
-                value={form.confirm}
-                onChange={(event) => update("confirm", event.target.value)}
-                required
-              />
-
-              {form.confirm && form.confirm !== form.password && (
-                <p
-                  style={{
-                    margin: "4px 0 0",
-                    fontSize: "0.78rem",
-                    color: "#DC2626",
-                  }}
-                >
-                  Password tidak cocok
-                </p>
-              )}
-            </div>
-
-            <p
-              style={{
-                margin: 0,
-                fontSize: "0.78rem",
-                color: "#9CA3AF",
-              }}
-            >
-              Dengan mendaftar, kamu menyetujui{" "}
-              <span
-                style={{
-                  color: "#DF401F",
-                  fontWeight: 600,
-                }}
-              >
-                Syarat & Ketentuan
-              </span>{" "}
-              dan{" "}
-              <span
-                style={{
-                  color: "#DF401F",
-                  fontWeight: 600,
-                }}
-              >
-                Kebijakan Privasi
-              </span>{" "}
-              kami.
-            </p>
-
-            <button
-              type="submit"
-              className="btn-secondary"
-              disabled={loading}
-              style={{
-                padding: "13px",
-                fontSize: "0.95rem",
-                width: "100%",
-                opacity: loading ? 0.6 : 1,
-              }}
-            >
-              {loading ? "Memproses..." : "Daftar Sekarang"}
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-              }}
-            >
-              <div
-                style={{
-                  flex: 1,
-                  height: 1,
-                  background: "#E5E7EB",
-                }}
-              />
-
-              <span
-                style={{
-                  color: "#9CA3AF",
-                  fontSize: "0.8rem",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                atau daftar dengan
-              </span>
-
-              <div
-                style={{
-                  flex: 1,
-                  height: 1,
-                  background: "#E5E7EB",
-                }}
-              />
-            </div>
-
-            <GoogleAuthButton navigate={navigate} text="signup_with" />
-          </form>
-        </div>
-      </div>
-    </div>
+        </p>
+      </form>
+    </AuthLayout>
   )
 }

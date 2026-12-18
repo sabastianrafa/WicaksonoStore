@@ -14,6 +14,7 @@ use Database\Seeders\ProductSeeder;
 use Database\Seeders\ReviewSeeder;
 use Database\Seeders\ShippingMethodSeeder;
 use Database\Seeders\UserSeeder;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -21,7 +22,8 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            UserSeeder::class,
+            // UserSeeder::class,
+            AdminSeeder::class,
             CategorySeeder::class,
             ProductSeeder::class,
             ProductImageSeeder::class,

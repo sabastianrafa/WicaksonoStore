@@ -6,6 +6,7 @@ import { MENUS, formatIndonesianDate } from "./admin/utils"
 import { primaryButton } from "./admin/styles"
 import { useAdminData } from "./admin/useAdminData"
 import Sidebar from "./admin/Sidebar"
+import { clearAuthSession, getAuthToken } from "../auth/session"
 const DashboardSection = lazy(() => import("./admin/DashboardSection"))
 const ProductsSection = lazy(() => import("./admin/ProductsSection"))
 const CategoriesSection = lazy(() => import("./admin/CategoriesSection"))
@@ -55,8 +56,7 @@ export default function AdminPage({
 
   // Sama dengan clearSession() di Navbar: cukup token + user.
   const clearSession = () => {
-    localStorage.removeItem("token")
-    localStorage.removeItem("user")
+    clearAuthSession()
   }
 
   const handleLogout = async () => {
@@ -65,7 +65,7 @@ export default function AdminPage({
     setLoggingOut(true)
 
     try {
-      if (localStorage.getItem("token")) {
+      if (getAuthToken()) {
         await apiFetch("/auth/logout", { method: "POST" })
       }
     } catch (error) {

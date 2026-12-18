@@ -1,3 +1,5 @@
+import { clearAuthSession, getAuthToken } from "../auth/session"
+
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000/api")
 
   .replace(/\/+$/, "")
@@ -11,7 +13,7 @@ export async function apiFetch<T>(
 
   options: RequestInit = {},
 ): Promise<T> {
-  const token = localStorage.getItem("token")
+  const token = getAuthToken()
 
   const headers = new Headers(options.headers)
 
@@ -63,9 +65,7 @@ export async function apiFetch<T>(
     })
 
     if (response.status === 401) {
-      localStorage.removeItem("token")
-
-      localStorage.removeItem("authRole")
+      clearAuthSession()
 
       throw new Error(
         "Sesi login sudah berakhir. Silakan login sebagai admin kembali.",

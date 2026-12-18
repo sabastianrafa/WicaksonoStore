@@ -235,6 +235,17 @@ class PaymentTest extends TestCase
         $this->assertSame(PaymentStatus::PENDING, $this->payment->fresh()->status);
     }
 
+    public function test_midtrans_status_verification_requires_an_existing_attempt(): void
+    {
+        Config::set('services.midtrans.server_key', 'webhook-test-key');
+        $this->payment->update(['method' => 'midtrans']);
+
+        $this->actingAs($this->user)
+            ->postJson("/api/orders/{$this->order->id}/payment/verify")
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Transaksi Midtrans belum ditemukan.');
+    }
+
     public function test_midtrans_webhook_is_idempotent_and_handles_settlement_cancel_and_refund(): void
     {
         $attempt = $this->prepareMidtransAttempt();

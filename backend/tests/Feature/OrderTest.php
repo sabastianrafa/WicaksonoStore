@@ -153,6 +153,23 @@ class OrderTest extends TestCase
             ]);
     }
 
+    public function test_checkout_always_uses_regular_shipping_even_if_client_sends_cargo(): void
+    {
+        $this->actingAs($this->user)->postJson('/api/cart/items', [
+            'product_id' => $this->product->id,
+            'quantity' => 1,
+        ]);
+
+        $response = $this->actingAs($this->user)->postJson('/api/orders', [
+            'address_id' => $this->address->id,
+            'shipping_method_id' => $this->shippingMethod->id,
+            'tipe_layanan' => 'cargo',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.shipping_service_type', 'reguler');
+    }
+
     public function test_user_can_cancel_pending_order_and_stock_is_restored(): void
     {
         // Add to cart and checkout

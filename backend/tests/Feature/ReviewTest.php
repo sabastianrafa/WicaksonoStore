@@ -116,6 +116,26 @@ class ReviewTest extends TestCase
         $this->assertEquals(1, $freshProduct->review_count);
     }
 
+    public function test_order_history_includes_reviewed_products(): void
+    {
+        $this->actingAs($this->user)->postJson("/api/products/{$this->product->id}/reviews", [
+            'order_id' => $this->completedOrder->id,
+            'rating' => 5,
+            'comment' => 'Review untuk riwayat pesanan.',
+        ])->assertCreated();
+
+        $response = $this->actingAs($this->user)->getJson('/api/orders');
+
+        $response->assertOk();
+        $order = collect($response->json('data'))
+            ->firstWhere('id', $this->completedOrder->id);
+
+        $this->assertSame(
+            $this->product->id,
+            $order['reviews'][0]['product_id'],
+        );
+    }
+
     public function test_user_cannot_review_uncompleted_order(): void
     {
         $response = $this->actingAs($this->user)->postJson("/api/products/{$this->product->id}/reviews", [
@@ -125,6 +145,22 @@ class ReviewTest extends TestCase
         ]);
 
         $response->assertStatus(422);
+    }
+
+    public function test_user_cannot_review_shipped_order_until_it_is_completed(): void
+    {
+        $this->pendingOrder->update([
+            'order_status' => OrderStatus::SHIPPED,
+        ]);
+
+        $response = $this->actingAs($this->user)->postJson("/api/products/{$this->product->id}/reviews", [
+            'order_id' => $this->pendingOrder->id,
+            'rating' => 5,
+            'comment' => 'Pesanan masih dalam pengiriman.',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonPath('message', 'Ulasan hanya dapat diberikan untuk pesanan yang telah selesai.');
     }
 
     public function test_cannot_submit_duplicate_review_for_same_order(): void

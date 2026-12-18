@@ -45,12 +45,8 @@ class ShippingMethodController extends Controller
             'regency_code' => ['required', 'string', 'max:20'],
             'district_code' => ['required', 'string', 'max:20'],
             'village_code' => ['required', 'string', 'max:20'],
-            'tipe_layanan' => ['sometimes', 'in:reguler,cargo'],
-            'berat_aktual' => ['sometimes', 'numeric', 'min:0'],
-            'panjang' => ['sometimes', 'numeric', 'min:0'],
-            'lebar' => ['sometimes', 'numeric', 'min:0'],
-            'tinggi' => ['sometimes', 'numeric', 'min:0'],
         ]);
+        $serviceType = 'reguler';
 
         try {
             $quote = $quotes->quote(
@@ -58,7 +54,7 @@ class ShippingMethodController extends Controller
                 $validated['regency_code'],
                 $validated['district_code'],
                 $validated['village_code'],
-                $validated['tipe_layanan'] ?? 'reguler'
+                $serviceType
             );
         } catch (LocationCatalogUnavailable $exception) {
             Log::error('Tidak dapat memvalidasi wilayah tujuan untuk ongkir.', [
@@ -83,7 +79,7 @@ class ShippingMethodController extends Controller
             ->get()
             ->sum(fn ($item) => (float) ($item->product?->price ?? 0) * $item->quantity) ?? 0);
         $items = $request->user()->cart?->items()->with('product')->get() ?? collect();
-        $metrics = $quotes->parcelMetrics($items, $validated['tipe_layanan'] ?? 'reguler', $validated);
+        $metrics = $quotes->parcelMetrics($items, $serviceType);
         $pricing = $quotes->pricing($quote, $subtotal, $metrics['billable_weight']);
 
         return response()->json([

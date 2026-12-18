@@ -1,20 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { useParams } from "react-router-dom"
+import { useEffect, useState, type ReactNode } from 'react'
+import { useParams } from 'react-router-dom'
 import {
   FiBox,
-  FiShoppingBag,
   FiStar,
-  FiTruck,
-  FiChevronRight,
   FiMinus,
   FiPlus,
   FiCheck,
-} from "react-icons/fi"
-import { FaCartPlus, FaCartArrowDown } from "react-icons/fa"
-import { formatPrice } from "../data"
-import ProductCard from "../components/ProductCard"
-import { apiFetch, storageUrl } from "../api/client"
-import type { Page } from "../App"
+  FiArrowLeft,
+} from 'react-icons/fi'
+import { FaCartPlus, FaCartArrowDown } from 'react-icons/fa'
+import { formatPrice } from '../data'
+import ProductCard from '../components/ProductCard'
+import { apiFetch, storageUrl } from '../api/client'
+import type { Page } from '../App'
 
 /* =========================================================
    TYPES
@@ -68,15 +66,14 @@ interface ProductDetailPageProps {
 ========================================================= */
 
 const TABS = [
-  ["deskripsi", "Deskripsi"],
-  ["ulasan", "Ulasan"],
-  ["pengiriman", "Pengiriman"],
+  ['ulasan', 'Ulasan'],
+  ['deskripsi', 'Deskripsi'],
 ] as const
 
-const dateFormat = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
+const dateFormat = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
 })
 
 const toUrl = (raw: string) =>
@@ -95,7 +92,7 @@ const collectImages = (item: ApiProduct): string[] => {
 const toCardProduct = (item: ApiProduct) => ({
   id: item.id,
   name: item.name,
-  category: item.category?.name ?? "",
+  category: item.category?.name ?? '',
   price: Number(item.price ?? 0),
   originalPrice: Number(item.original_price ?? item.price ?? 0),
   rating: Number(item.rating ?? 0),
@@ -104,14 +101,14 @@ const toCardProduct = (item: ApiProduct) => ({
   stock: Number(item.stock ?? 0),
   weight: Number(item.weight ?? 0),
   discount: Number(item.discount ?? 0),
-  image: collectImages(item)[0] ?? "",
-  description: item.description ?? "",
+  image: collectImages(item)[0] ?? '',
+  description: item.description ?? '',
   tags: [] as string[],
 })
 
 const formatReviewDate = (value?: string) => {
   const date = value ? new Date(value) : null
-  return date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : "-"
+  return date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : '-'
 }
 
 /**
@@ -161,9 +158,9 @@ function Stars({ value, className }: { value: number; className: string }) {
         <FiStar
           key={i}
           className={`${className} ${
-            i <= Math.round(value)
-              ? "fill-yellow-400 text-yellow-400"
-              : "text-gray-300"
+            i <= Math.round(value) ?
+              'fill-yellow-400 text-yellow-400'
+            : 'text-gray-300'
           }`}
         />
       ))}
@@ -173,16 +170,16 @@ function Stars({ value, className }: { value: number; className: string }) {
 
 function EmptyBox({ children }: { children: ReactNode }) {
   return (
-    <div className="text-center p-10 bg-gray-50 rounded-2xl text-gray-500 font-medium">
+    <div className='text-center p-10 bg-gray-50 rounded-2xl text-gray-500 font-medium'>
       {children}
     </div>
   )
 }
 
 const stepperBtn =
-  "w-10 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-200 disabled:opacity-50 text-gray-700"
+  'w-10 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-200 disabled:opacity-50 text-gray-700'
 const actionBtn =
-  "flex w-full flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 font-bold transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+  'flex w-full flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto'
 
 /* =========================================================
    HALAMAN
@@ -195,12 +192,12 @@ export default function ProductDetailPage({
   const { id } = useParams()
   const productId = Number(id)
   const validId = Number.isInteger(productId) && productId > 0
-  
-  const [failedImage, setFailedImage] = useState<string | null>(null);
+
+  const [failedImage, setFailedImage] = useState<string | null>(null)
   const [qty, setQty] = useState(1)
   const [selectedImg, setSelectedImg] = useState(0)
   const [activeTab, setActiveTab] =
-    useState<typeof TABS[number][0]>("deskripsi")
+    useState<(typeof TABS)[number][0]>('ulasan')
   const [added, setAdded] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -215,7 +212,7 @@ export default function ProductDetailPage({
     validId ? `/products/${productId}/reviews?per_page=10` : null,
   )
   const { data: shippingRes } =
-    useApi<ListResponse<ApiShippingMethod>>("/shipping-methods")
+    useApi<ListResponse<ApiShippingMethod>>('/shipping-methods')
   const { data: relatedRes } = useApi<ListResponse<ApiProduct>>(
     product ? `/products?category_id=${product.category_id}&per_page=5` : null,
   )
@@ -240,7 +237,7 @@ export default function ProductDetailPage({
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto py-20 px-6 text-center text-gray-500">
+      <div className='max-w-7xl mx-auto py-20 px-6 text-center text-gray-500'>
         Memuat produk...
       </div>
     )
@@ -248,17 +245,17 @@ export default function ProductDetailPage({
 
   if (!product) {
     return (
-      <div className="max-w-7xl mx-auto py-20 px-6 text-center">
-        <FiBox className="text-6xl text-gray-300 mx-auto mb-4" />
-        <h1 className="text-2xl font-extrabold text-gray-800 mb-2">
+      <div className='max-w-7xl mx-auto py-20 px-6 text-center'>
+        <FiBox className='text-6xl text-gray-300 mx-auto mb-4' />
+        <h1 className='text-2xl font-extramedium text-gray-800 mb-2'>
           Produk tidak ditemukan
         </h1>
-        <p className="text-gray-400 mb-6">
+        <p className='text-gray-400 mb-6'>
           Produk mungkin sudah tidak aktif atau tautannya salah.
         </p>
         <button
-          className="bg-[#FFF7F5]0 hover:bg-orange-600 text-white font-semibold py-2.5 px-6 rounded-lg transition-colors"
-          onClick={() => navigate("catalog")}
+          className='bg-[#FFF7F5]0 hover:bg-orange-600 text-white font-semimedium py-2.5 px-6 rounded-lg transition-colors'
+          onClick={() => navigate('catalog')}
         >
           Kembali ke Katalog
         </button>
@@ -286,12 +283,12 @@ export default function ProductDetailPage({
 
   // Persentase dihitung dari ulasan yang dimuat (maks. 10 terbaru).
   const starShare = (star: number) =>
-    reviews.length
-      ? Math.round(
-          (reviews.filter((r) => r.rating === star).length / reviews.length) *
-            100,
-        )
-      : 0
+    reviews.length ?
+      Math.round(
+        (reviews.filter((r) => r.rating === star).length / reviews.length) *
+          100,
+      )
+    : 0
 
   /* ---------- Aksi ---------- */
 
@@ -312,90 +309,77 @@ export default function ProductDetailPage({
   }
 
   const handleBuyNow = async () => {
-    if (await addToCart()) navigate("cart")
+    if (await addToCart()) navigate('cart')
   }
 
   /* ---------- Render ---------- */
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8'>
       {/* Breadcrumb */}
-      <div className="mb-6 flex flex-wrap items-center gap-2 text-xs font-medium text-gray-400 sm:mb-8 sm:text-sm">
+      <div className='mb-6 flex items-center gap-3 sm:mb-8'>
         <button
-          onClick={() => navigate("home")}
-          className="text-[#DF401F] hover:underline"
+          type='button'
+          onClick={() => navigate('catalog')}
+          aria-label='Kembali ke katalog'
+          className='
+            inline-flex h-10 items-center justify-center gap-2
+            rounded-xl border border-gray-200 bg-white
+            px-4 text-sm font-medium text-gray-600
+            transition-all duration-200
+            hover:border-[#DF401F]
+            hover:bg-[#FFF1EC]
+            hover:text-[#DF401F]
+            focus:outline-none focus:ring-2
+            focus:ring-[#DF401F]/20
+          '
         >
-          Beranda
+          <FiArrowLeft className='h-4 w-4 shrink-0' />
+          <span>Kembali</span>
         </button>
-        <FiChevronRight className="w-4 h-4" />
-        <button
-          onClick={() => navigate("catalog")}
-          className="text-[#DF401F] hover:underline"
-        >
-          Katalog
-        </button>
-        {product.category && (
-          <>
-            <FiChevronRight className="w-4 h-4" />
-            <button
-              onClick={() =>
-                navigate("catalog", { categoryId: product.category_id })
-              }
-              className="text-[#DF401F] hover:underline"
-            >
-              {product.category.name}
-            </button>
-          </>
-        )}
-        <FiChevronRight className="w-4 h-4" />
-        <span className="min-w-0 break-words text-gray-800 font-semibold">
-          {product.name}
-        </span>
       </div>
 
       {/* produk */}
-      <div className="mb-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
-        
+      <div className='mb-10 grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12'>
         {/* Galeri Produk */}
-        <div className="space-y-3">
-          <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gray-50">
-            {selectedImage && failedImage !== selectedImage ? (
+        <div className='space-y-3'>
+          <div className='flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-gray-50'>
+            {selectedImage && failedImage !== selectedImage ?
               <img
                 key={selectedImage}
                 src={selectedImage}
                 alt={product.name}
                 onError={() => setFailedImage(selectedImage)}
-                className="h-full w-full object-cover"
+                className='h-full w-full object-cover'
               />
-            ) : (
-              <img
-                src="/images/logo/wicaksono_logo_1.webp"
-                alt="Foto Produk Tidak Tersedia"
-                className="h-90 object-contain opacity-40 p-12"
+            : <img
+                src='/images/logo/wicaksono_logo_1.webp'
+                alt='Foto Produk Tidak Tersedia'
+                className='h-90 object-contain opacity-40 p-12'
               />
-            )}
+            }
           </div>
 
           {/* Thumbnail */}
           {images.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className='flex gap-2 overflow-x-auto pb-1'>
               {images.map((img, index) => (
                 <button
                   key={img}
-                  type="button"
+                  type='button'
                   onClick={() => setSelectedImg(index)}
                   aria-label={`Lihat gambar ${index + 1}`}
                   aria-pressed={selectedImg === index}
                   className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors sm:h-20 sm:w-20 ${
-                    selectedImg === index
-                      ? "border-[#DF401F]"
-                      : "border-transparent hover:border-gray-300"
+                    selectedImg === index ? 'border-[#DF401F]' : (
+                      'border-transparent hover:border-gray-300'
+                    )
                   }`}
                 >
                   <img
                     src={img}
-                    alt=""
-                    className="h-full w-full object-cover"
+                    alt=''
+                    className='h-full w-full object-cover'
                   />
                 </button>
               ))}
@@ -403,47 +387,47 @@ export default function ProductDetailPage({
           )}
         </div>
 
-
         {/* Informasi Produk */}
-        <div className="flex flex-col">
+        <div className='flex flex-col'>
           {product.category && (
-            <span className="mb-3 w-fit rounded-md bg-orange-50 px-3 py-1 text-xs font-medium text-[#DF401F]">
+            <span className='mb-3 w-fit rounded-md bg-orange-50 px-3 py-1 text-xs font-medium text-[#DF401F]'>
               {product.category.name}
             </span>
           )}
 
-          <h1 className="text-2xl font-bold leading-snug text-gray-900 sm:text-3xl">
+          <h1 className='text-2xl font-medium leading-snug text-gray-900 sm:text-3xl'>
             {product.name}
           </h1>
 
           {/* Rating */}
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <Stars value={rating} className="h-4 w-4" />
-            <span className="font-semibold text-gray-800">
+          <div className='mt-3 flex flex-wrap items-center gap-2 text-sm'>
+            <Stars
+              value={rating}
+              className='h-4 w-4'
+            />
+            <span className='font-semimedium text-gray-800'>
               {rating.toFixed(1)}
             </span>
-            <span className="text-gray-400">
-              ({reviewCount} ulasan)
-            </span>
-            <span className="text-gray-300">|</span>
-            <span className="text-gray-500">
-              {card.sold.toLocaleString("id-ID")} terjual
+            <span className='text-gray-400'>({reviewCount} ulasan)</span>
+            <span className='text-gray-300'>|</span>
+            <span className='text-gray-500'>
+              {card.sold.toLocaleString('id-ID')} terjual
             </span>
           </div>
 
           {/* Harga */}
-          <div className="mt-6 border-y border-gray-100 py-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-3xl font-bold tracking-tight text-[#DF401F]">
+          <div className='mt-6 border-y border-gray-100 py-5'>
+            <div className='flex flex-wrap items-center gap-3'>
+              <span className='text-3xl font-medium tracking-tight text-[#DF401F]'>
                 {formatPrice(price)}
               </span>
 
               {hasDiscount && (
                 <>
-                  <span className="text-sm text-gray-400 line-through">
+                  <span className='text-sm text-gray-400 line-through'>
                     {formatPrice(originalPrice)}
                   </span>
-                  <span className="rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-600">
+                  <span className='rounded bg-red-50 px-2 py-1 text-xs font-semimedium text-red-600'>
                     -{discount}%
                   </span>
                 </>
@@ -451,69 +435,65 @@ export default function ProductDetailPage({
             </div>
 
             {hasDiscount && (
-              <p className="mt-2 text-xs font-medium text-green-600">
+              <p className='mt-2 text-xs font-medium text-green-600'>
                 Hemat {formatPrice(originalPrice - price)}
               </p>
             )}
           </div>
 
           {/* Informasi Stok dan Berat */}
-          <div className="grid grid-cols-2 gap-4 border-b border-gray-100 py-5">
+          <div className='grid grid-cols-2 gap-4 border-b border-gray-100 py-5'>
             <div>
-              <p className="mb-1 text-xs text-gray-400">Berat produk</p>
-              <p className="text-sm font-semibold text-gray-800">
-                {card.weight > 0
-                  ? `${card.weight.toLocaleString("id-ID")} gram`
-                  : "Belum diatur"}
+              <p className='mb-1 text-xs text-gray-400'>Berat produk</p>
+              <p className='text-sm font-semimedium text-gray-800'>
+                {card.weight > 0 ?
+                  `${card.weight.toLocaleString('id-ID')} gram`
+                : 'Belum diatur'}
               </p>
             </div>
 
             <div>
-              <p className="mb-1 text-xs text-gray-400">Ketersediaan</p>
+              <p className='mb-1 text-xs text-gray-400'>Ketersediaan</p>
               <p
-                className={`text-sm font-semibold ${
-                  stock > 0 ? "text-green-600" : "text-red-500"
+                className={`text-sm font-semimedium ${
+                  stock > 0 ? 'text-green-600' : 'text-red-500'
                 }`}
               >
-                {stock > 0 ? `${stock} tersedia` : "Stok habis"}
+                {stock > 0 ? `${stock} tersedia` : 'Stok habis'}
               </p>
             </div>
           </div>
 
           {/* Kuantitas */}
-          <div className="mt-5">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-gray-800">
+          <div className='mt-5'>
+            <div className='mb-3 flex items-center justify-between'>
+              <span className='text-sm font-semimedium text-gray-800'>
                 Jumlah
               </span>
-              <span className="text-xs text-gray-400">
-                Maks. {stock}
-              </span>
+              <span className='text-xs text-gray-400'>Maks. {stock}</span>
             </div>
 
-            <div className="flex w-fit items-center overflow-hidden rounded-lg border border-gray-200">
+            <div className='flex w-fit items-center overflow-hidden rounded-lg border border-gray-200'>
               <button
-                type="button"
-                aria-label="Kurangi jumlah"
+                type='button'
+                aria-label='Kurangi jumlah'
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 disabled={stock === 0 || qty <= 1}
-                className="flex h-10 w-10 items-center justify-center text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className='flex h-10 w-10 items-center justify-center text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40'
               >
                 <FiMinus />
               </button>
 
-              <span className="w-12 text-center text-sm font-semibold text-gray-800">
+              <span className='w-12 text-center text-sm font-semimedium text-gray-800'>
                 {qty}
               </span>
 
               <button
-                type="button"
-                aria-label="Tambah jumlah"
-                onClick={() =>
-                  setQty((q) => Math.min(stock, q + 1))
-                }
+                type='button'
+                aria-label='Tambah jumlah'
+                onClick={() => setQty((q) => Math.min(stock, q + 1))}
                 disabled={stock === 0 || qty >= stock}
-                className="flex h-10 w-10 items-center justify-center text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className='flex h-10 w-10 items-center justify-center text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40'
               >
                 <FiPlus />
               </button>
@@ -521,35 +501,34 @@ export default function ProductDetailPage({
           </div>
 
           {/* Tombol Aksi */}
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className='mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2'>
             <button
-              type="button"
+              type='button'
               onClick={handleAddToCart}
               disabled={stock === 0 || busy}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[#DF401F] px-4 text-sm font-semibold text-[#DF401F] transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className='flex h-12 items-center justify-center gap-2 rounded-xl border border-[#DF401F] px-4 text-sm font-semimedium text-[#DF401F] transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50'
             >
-              {stock === 0 ? (
-                "Stok Habis"
-              ) : added ? (
+              {stock === 0 ?
+                'Stok Habis'
+              : added ?
                 <>
                   <FiCheck />
                   Ditambahkan
                 </>
-              ) : (
-                <>
-                  <FaCartPlus className="h-4 w-4" />
+              : <>
+                  <FaCartPlus className='h-4 w-4' />
                   Masukkan Keranjang
                 </>
-              )}
+              }
             </button>
 
             <button
-              type="button"
+              type='button'
               onClick={handleBuyNow}
               disabled={stock === 0 || busy}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#DF401F] px-4 text-sm font-semibold text-white transition hover:bg-[#c93619] disabled:cursor-not-allowed disabled:opacity-50"
+              className='flex h-12 items-center justify-center gap-2 rounded-xl bg-[#DF401F] px-4 text-sm font-semimedium text-white transition hover:bg-[#c93619] disabled:cursor-not-allowed disabled:opacity-50'
             >
-              <FaCartArrowDown className="h-4 w-4" />
+              <FaCartArrowDown className='h-4 w-4' />
               Beli Sekarang
             </button>
           </div>
@@ -557,59 +536,65 @@ export default function ProductDetailPage({
       </div>
 
       {/* Tab */}
-      <div className="mb-10">
-        <div className="flex gap-1 border-b-2 border-gray-100 mb-6 flex-wrap">
+      <div className='mb-10'>
+        <div className='flex gap-1 border-b-2 border-gray-100 mb-6 flex-wrap'>
           {TABS.map(([tab, label]) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`py-3 px-6 font-semibold text-sm transition-all border-b-2 -mb-[2px] ${
-                activeTab === tab
-                  ? "border-orange-500 text-[#DF401F]"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
+              className={`py-3 px-6 font-semimedium text-sm transition-all border-b-2 -mb-[2px] ${
+                activeTab === tab ?
+                  'border-orange-500 text-[#DF401F]'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
               }`}
             >
-              {tab === "ulasan" ? `${label} (${reviewCount})` : label}
+              {tab === 'ulasan' ? `${label} (${reviewCount})` : label}
             </button>
           ))}
         </div>
 
-        {activeTab === "deskripsi" && (
-          <div className="max-w-3xl text-gray-600 leading-relaxed text-sm">
-            {product.description || "Belum ada deskripsi untuk produk ini."}
+        {activeTab === 'deskripsi' && (
+          <div className='max-w-3xl text-gray-600 leading-relaxed text-sm'>
+            {product.description || 'Belum ada deskripsi untuk produk ini.'}
           </div>
         )}
 
-        {activeTab === "ulasan" && (
-          <div className="max-w-3xl">
+        {activeTab === 'ulasan' && (
+          <div className='max-w-3xl'>
             {reviewCount > 0 && (
-              <div className="flex flex-wrap gap-8 mb-8 p-6 bg-[#FFF7F5] rounded-2xl items-center">
-                <div className="text-center">
-                  <div className="text-5xl font-black text-[#DF401F]">
+              <div className='flex flex-wrap gap-8 mb-8 p-6 bg-gray-50 rounded-2xl items-center'>
+                <div className='text-center'>
+                  <div className='text-5xl font-black text-gray-700'>
                     {rating.toFixed(1)}
                   </div>
-                  <div className="flex gap-1 justify-center mt-2">
-                    <Stars value={rating} className="w-4 h-4" />
+                  <div className='flex gap-1 justify-center mt-2'>
+                    <Stars
+                      value={rating}
+                      className='w-4 h-4'
+                    />
                   </div>
-                  <div className="text-xs text-gray-500 mt-2 font-medium">
+                  <div className='text-xs text-gray-500 mt-2 font-medium'>
                     {reviewCount} ulasan
                   </div>
                 </div>
 
-                <div className="flex-1 flex flex-col gap-2 min-w-[240px]">
+                <div className='flex-1 flex flex-col gap-2 min-w-[240px]'>
                   {[5, 4, 3, 2, 1].map((star) => (
-                    <div key={star} className="flex items-center gap-2 text-sm">
-                      <span className="text-gray-600 font-medium w-3 text-right">
+                    <div
+                      key={star}
+                      className='flex items-center gap-2 text-sm'
+                    >
+                      <span className='text-gray-600 font-medium w-3 text-right'>
                         {star}
                       </span>
-                      <FiStar className="text-yellow-400 fill-current w-3 h-3" />
-                      <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                      <FiStar className='text-yellow-400 fill-current w-3 h-3' />
+                      <div className='flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden'>
                         <div
-                          className="h-full bg-yellow-400 rounded-full"
+                          className='h-full bg-yellow-400 rounded-full'
                           style={{ width: `${starShare(star)}%` }}
                         />
                       </div>
-                      <span className="text-gray-400 text-xs w-8">
+                      <span className='text-gray-400 text-xs w-8'>
                         {starShare(star)}%
                       </span>
                     </div>
@@ -618,41 +603,40 @@ export default function ProductDetailPage({
               </div>
             )}
 
-            {reviews.length === 0 ? (
+            {reviews.length === 0 ?
               <EmptyBox>Belum ada ulasan untuk produk ini.</EmptyBox>
-            ) : (
-              <div className="flex flex-col gap-4">
+            : <div className='flex flex-col gap-4'>
                 {reviews.map((review) => {
-                  const name = review.user?.name ?? "Pelanggan"
+                  const name = review.user?.name ?? 'Pelanggan'
 
                   return (
                     <div
                       key={review.id}
-                      className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm"
+                      className='bg-white border border-gray-100 rounded-2xl p-5 shadow-sm'
                     >
-                      <div className="flex justify-between items-start mb-3 gap-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-[#FFF7F5]0 text-white flex items-center justify-center font-bold">
+                      <div className='flex justify-between items-start mb-3 gap-3'>
+                        <div className='flex items-center gap-3'>
+                          <div className='w-10 h-10 rounded-full bg-gray-200 text-gray-700 flex items-center justify-center font-medium'>
                             {name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-gray-800 text-sm">
+                            <div className='font-medium text-gray-800 text-sm'>
                               {name}
                             </div>
-                            <div className="flex gap-0.5 mt-1">
+                            <div className='flex gap-0.5 mt-1'>
                               <Stars
                                 value={review.rating}
-                                className="w-3 h-3"
+                                className='w-3 h-3'
                               />
                             </div>
                           </div>
                         </div>
-                        <span className="text-xs text-gray-400 font-medium">
+                        <span className='text-xs text-gray-400 font-medium'>
                           {formatReviewDate(review.created_at)}
                         </span>
                       </div>
                       {review.comment && (
-                        <p className="text-gray-600 text-sm leading-relaxed">
+                        <p className='text-gray-600 text-sm leading-relaxed'>
                           {review.comment}
                         </p>
                       )}
@@ -660,41 +644,7 @@ export default function ProductDetailPage({
                   )
                 })}
               </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === "pengiriman" && (
-          <div className="max-w-3xl">
-            {shippingMethods.length === 0 ? (
-              <EmptyBox>Belum ada metode pengiriman.</EmptyBox>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {shippingMethods.map((method) => (
-                  <div
-                    key={method.id}
-                    className="flex justify-between items-center p-4 bg-white border border-gray-100 rounded-xl shadow-sm gap-3"
-                  >
-                    <div className="flex gap-4 items-center min-w-0">
-                      <FiTruck className="text-gray-400 w-6 h-6 flex-shrink-0" />
-                      <div className="min-w-0">
-                        <div className="font-bold text-gray-800 text-sm truncate">
-                          {method.name}
-                        </div>
-                        <div className="text-xs text-gray-500 mt-0.5 truncate">
-                          {method.estimated_days
-                            ? `Estimasi ${method.estimated_days}`
-                            : method.description || "-"}
-                        </div>
-                      </div>
-                    </div>
-                    <span className="font-extrabold text-[#DF401F] whitespace-nowrap">
-                      {formatPrice(Number(method.cost ?? 0))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
+            }
           </div>
         )}
       </div>
@@ -702,10 +652,10 @@ export default function ProductDetailPage({
       {/* Produk terkait */}
       {related.length > 0 && (
         <div>
-          <h2 className="text-2xl font-extrabold text-gray-800 mb-6">
+          <h2 className='text-2xl font-extramedium text-gray-800 mb-6'>
             Produk Terkait
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+          <div className='grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4'>
             {related.map((item) => (
               <ProductCard
                 key={item.id}

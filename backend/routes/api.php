@@ -31,73 +31,39 @@ use App\Http\Controllers\Api\Admin\ShippingPromotionController;
 */
 
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
+    Route::post('/resend-otp', [AuthController::class, 'resendOtp'])->middleware('throttle:3,1');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:3,1');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
 });
 
 /*
 |--------------------------------------------------------------------------
-| Public Products
+| Public Routes
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('products')->group(function () {
-    Route::get('/', [ProductController::class, 'index']);
-    Route::get('/{product}', [ProductController::class, 'show']);
-    Route::get('/{product}/reviews', [ReviewController::class, 'index']);
-});
+Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/{product}', [ProductController::class, 'show']);
+Route::get('/products/{product}/reviews', [ReviewController::class, 'index']);
 
 Route::get('/categories', [CategoryController::class, 'index']);
 Route::get('/reviews', [ReviewController::class, 'latest']);
 
-/*
-|--------------------------------------------------------------------------
-| Shipping Methods
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('shipping-methods')->group(function () {
-    Route::get('/', [ShippingMethodController::class, 'index']);
-    Route::get('/{shippingMethod}', [ShippingMethodController::class, 'show']);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Location
-|--------------------------------------------------------------------------
-*/
+Route::get('/shipping-methods', [ShippingMethodController::class, 'index']);
+Route::get('/shipping-methods/{shippingMethod}', [ShippingMethodController::class, 'show']);
 
 Route::prefix('locations')->group(function () {
     Route::get('/provinces', [LocationController::class, 'provinces']);
-
-    Route::get(
-        '/provinces/{province}/regencies',
-        [LocationController::class, 'regencies']
-    );
-
-    Route::get(
-        '/regencies/{regency}/districts',
-        [LocationController::class, 'districts']
-    );
-
-    Route::get(
-        '/districts/{district}/villages',
-        [LocationController::class, 'villages']
-    );
+    Route::get('/provinces/{province}/regencies', [LocationController::class, 'regencies']);
+    Route::get('/regencies/{regency}/districts', [LocationController::class, 'districts']);
+    Route::get('/districts/{district}/villages', [LocationController::class, 'villages']);
 });
 
-/*
-|--------------------------------------------------------------------------
-| Midtrans Webhook
-|--------------------------------------------------------------------------
-| Endpoint ini dipanggil langsung oleh Midtrans.
-| Tidak menggunakan autentikasi Sanctum.
-*/
-
-Route::post(
-    '/payments/midtrans/notification',
-    [PaymentController::class, 'handleMidtransNotification']
-);
+// Midtrans Webhook
+Route::post('/payments/midtrans/notification', [PaymentController::class, 'handleMidtransNotification']);
 
 /*
 |--------------------------------------------------------------------------
@@ -107,32 +73,18 @@ Route::post(
 
 Route::middleware('auth:sanctum')->group(function () {
 
-    /*
-    |--------------------------------------------------------------------------
-    | Authentication
-    |--------------------------------------------------------------------------
-    */
-
+    // Authentication
     Route::prefix('auth')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::patch('/profile', [AuthController::class, 'updateProfile']);
+        Route::patch('/password', [AuthController::class, 'updatePassword']);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Addresses
-    |--------------------------------------------------------------------------
-    */
-
+    // Addresses
     Route::apiResource('addresses', AddressController::class);
 
-    /*
-    |--------------------------------------------------------------------------
-    | Cart
-    |--------------------------------------------------------------------------
-    */
-
+    // Cart
     Route::prefix('cart')->group(function () {
         Route::get('/', [CartController::class, 'index']);
         Route::post('/items', [CartController::class, 'addItem']);
@@ -141,63 +93,30 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/', [CartController::class, 'clear']);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Shipping
-    |--------------------------------------------------------------------------
-    */
+    // Shipping
+    Route::post('/shipping-methods/quote', [ShippingMethodController::class, 'quote']);
 
-    Route::post(
-        '/shipping-methods/quote',
-        [ShippingMethodController::class, 'quote']
-    );
-
-    /*
-    |--------------------------------------------------------------------------
-    | Orders
-    |--------------------------------------------------------------------------
-    */
-
+    // Orders
     Route::prefix('orders')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
         Route::post('/', [OrderController::class, 'store']);
         Route::get('/{order}', [OrderController::class, 'show']);
-
-        Route::post(
-            '/{order}/cancel',
-            [OrderController::class, 'cancel']
-        );
+        Route::post('/{order}/cancel', [OrderController::class, 'cancel']);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Midtrans Payments
-    |--------------------------------------------------------------------------
-    */
-
+    // Payments
     Route::prefix('orders/{order}/payment')->group(function () {
         Route::get('/', [PaymentController::class, 'show']);
-
-        Route::post(
-            '/snap-token',
-            [PaymentController::class, 'createSnapToken']
-        );
+        Route::post('/snap-token', [PaymentController::class, 'createSnapToken']);
+        Route::post('/verify', [PaymentController::class, 'verifyStatus']);
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | Reviews
-    |--------------------------------------------------------------------------
-    */
-
-    Route::post(
-        '/products/{product}/reviews',
-        [ReviewController::class, 'store']
-    );
+    // Reviews
+    Route::post('/products/{product}/reviews', [ReviewController::class, 'store']);
 
     /*
     |--------------------------------------------------------------------------
-    | Admin
+    | Admin Routes
     |--------------------------------------------------------------------------
     */
 
@@ -205,111 +124,46 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/dashboard', [DashboardController::class, 'index']);
 
-        /*
-        | Products
-        */
-
+        // Products
         Route::apiResource('products', AdminProductController::class);
 
         Route::prefix('products/{product}/images')->group(function () {
             Route::post('/', [ProductImageController::class, 'store']);
             Route::delete('/{image}', [ProductImageController::class, 'destroy']);
-
-            Route::patch(
-                '/{image}/primary',
-                [ProductImageController::class, 'setPrimary']
-            );
+            Route::patch('/{image}/primary', [ProductImageController::class, 'setPrimary']);
         });
 
-        /*
-        | Categories
-        */
-
+        // Categories
         Route::apiResource('categories', AdminCategoryController::class);
 
-        /*
-        | Shipping
-        */
-
-        Route::get(
-            '/shipping-methods',
-            [AdminShippingMethodController::class, 'index']
-        );
+        // Shipping
+        Route::get('/shipping-methods', [AdminShippingMethodController::class, 'index']);
         Route::get('/shipping-rates', [AdminShippingMethodController::class, 'rates']);
         Route::put('/shipping-rates', [AdminShippingMethodController::class, 'saveRate']);
 
-        Route::get(
-            '/shipping-methods/{shippingMethod}',
-            [AdminShippingMethodController::class, 'show']
-        );
+        Route::get('/shipping-methods/{shippingMethod}', [AdminShippingMethodController::class, 'show']);
+        Route::put('/shipping-methods/{shippingMethod}', [AdminShippingMethodController::class, 'update']);
+        Route::patch('/shipping-methods/{shippingMethod}', [AdminShippingMethodController::class, 'update']);
 
-        Route::put(
-            '/shipping-methods/{shippingMethod}',
-            [AdminShippingMethodController::class, 'update']
-        );
+        Route::get('/shipping-promotion', [ShippingPromotionController::class, 'show']);
+        Route::put('/shipping-promotion', [ShippingPromotionController::class, 'update']);
 
-        Route::patch(
-            '/shipping-methods/{shippingMethod}',
-            [AdminShippingMethodController::class, 'update']
-        );
-
-        Route::get(
-            '/shipping-promotion',
-            [ShippingPromotionController::class, 'show']
-        );
-
-        Route::put(
-            '/shipping-promotion',
-            [ShippingPromotionController::class, 'update']
-        );
-
-        /*
-        | Orders
-        */
-
+        // Orders
         Route::get('/orders', [AdminOrderController::class, 'index']);
+        Route::get('/orders/{order}', [AdminOrderController::class, 'show']);
+        Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus']);
 
-        Route::get(
-            '/orders/{order}',
-            [AdminOrderController::class, 'show']
-        );
-
-        Route::patch(
-            '/orders/{order}/status',
-            [AdminOrderController::class, 'updateStatus']
-        );
-
-        /*
-        | Payments
-        | Admin hanya melihat informasi pembayaran.
-        | Status pembayaran diperbarui melalui webhook Midtrans.
-        */
-
+        // Payments
         Route::get('/payments', [AdminPaymentController::class, 'index']);
+        Route::get('/payments/{payment}', [AdminPaymentController::class, 'show']);
 
-        Route::get(
-            '/payments/{payment}',
-            [AdminPaymentController::class, 'show']
-        );
-
-        /*
-        | Users
-        */
-
+        // Users
         Route::get('/users', [AdminUserController::class, 'index']);
         Route::get('/users/{user}', [AdminUserController::class, 'show']);
-
-        Route::patch(
-            '/users/{user}/role',
-            [AdminUserController::class, 'updateRole']
-        );
-
+        Route::patch('/users/{user}/role', [AdminUserController::class, 'updateRole']);
         Route::delete('/users/{user}', [AdminUserController::class, 'destroy']);
 
-        /*
-        | Reports
-        */
-
+        // Reports
         Route::prefix('reports')->group(function () {
             Route::get('/sales', [DashboardController::class, 'salesReport']);
             Route::get('/products', [DashboardController::class, 'productReport']);

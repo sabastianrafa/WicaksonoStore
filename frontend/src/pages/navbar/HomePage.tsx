@@ -13,7 +13,6 @@ import {
 } from "react-icons/fi"
 
 import { FaChevronLeft, FaChevronRight, FaStar } from "react-icons/fa"
-import { FcGoogle } from "react-icons/fc"
 
 interface HomePageProps {
   navigate: (page: Page, data?: unknown) => void
@@ -667,14 +666,6 @@ export default function HomePage({ navigate, onAddToCart }: HomePageProps) {
             <h2 className="my-2 text-[clamp(1.5rem,3.5vw,2rem)] font-extrabold text-gray-900">
               Kata Pelanggan Kami
             </h2>
-
-            <div className="mt-2 flex items-center justify-center gap-2">
-              <span className="text-2xl font-bold">—</span>
-
-              <span className="text-sm text-gray-500">
-                Berdasarkan ulasan pelanggan
-              </span>
-            </div>
           </div>
 
           {loadingTestimonials ? (
@@ -716,8 +707,6 @@ export default function HomePage({ navigate, onAddToCart }: HomePageProps) {
                         )}
                       </div>
                     </div>
-
-                    <FcGoogle size={22} />
                   </div>
 
                   <div className="mb-3 flex gap-1">

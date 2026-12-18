@@ -4,6 +4,7 @@ import type { CSSProperties } from "react"
 import { FiMenu, FiShoppingBag, FiX } from "react-icons/fi"
 import type { Page } from "../App"
 import { apiFetch } from "../api/client"
+import { clearAuthSession, getAuthToken } from "../auth/session"
 
 interface NavbarProps {
   currentPage: Page
@@ -35,8 +36,7 @@ const NAV_LINKS: { label: string; page: Page }[] = [
 ]
 
 const clearSession = () => {
-  localStorage.removeItem("token")
-  localStorage.removeItem("user")
+  clearAuthSession()
 }
 
 const COLORS = {
@@ -226,7 +226,7 @@ export default function Navbar({
     let active = true
 
     const checkAuth = async () => {
-      if (!localStorage.getItem("token")) {
+      if (!getAuthToken()) {
         setAuthLoading(false)
         return
       }
@@ -268,7 +268,7 @@ export default function Navbar({
   // Logout pengguna
   const handleLogout = async () => {
     try {
-      if (localStorage.getItem("token")) {
+      if (getAuthToken()) {
         await apiFetch("/auth/logout", {
           method: "POST",
         })

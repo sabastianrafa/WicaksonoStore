@@ -91,10 +91,18 @@ class ShippingMethodTest extends TestCase
             'regency_code' => '35.73',
             'district_code' => '35.73.05',
             'village_code' => '35.73.05.1001',
+            'tipe_layanan' => 'cargo',
+            'berat_aktual' => 10,
+            'panjang' => 30,
+            'lebar' => 20,
+            'tinggi' => 20,
         ]);
         $malangQuote->assertOk()
             ->assertJsonPath('data.courier.code', 'GOSEND')
-            ->assertJsonPath('data.cost', 25000);
+            ->assertJsonPath('data.cost', 25000)
+            ->assertJsonPath('data.weight.service_type', 'reguler')
+            ->assertJsonPath('data.weight.actual_weight', 0)
+            ->assertJsonPath('data.weight.volumetric_weight', 0);
 
         $javaQuote = $this->actingAs($customer)->postJson('/api/shipping-methods/quote', [
             'province_code' => '35',

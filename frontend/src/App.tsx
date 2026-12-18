@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect } from "react"
 import {
   BrowserRouter,
   Routes,
@@ -8,24 +8,37 @@ import {
   Outlet,
   useNavigate,
   useLocation,
-} from "react-router-dom";
+} from "react-router-dom"
 
-import "./App.css";
+import "./App.css"
 
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
-import HomePage from "./pages/navbar/HomePage";
-import CatalogPage from "./pages/navbar/CatalogPage";
-import AboutPage from "./pages/navbar/AboutPage";
-import ContactPage from "./pages/navbar/ContactPage";
-import ProductDetailPage from "./pages/ProductDetailPage";
-import CartPage from "./pages/CartPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import PaymentPage from "./pages/PaymentPage";
-import { LoginPage, RegisterPage } from "./pages/AuthPages";
-import DashboardPage from "./pages/navbar/profil/DashboardPage";
-import AdminPage from "./pages/AdminPage";
-import { apiFetch } from "./api/client";
+import Navbar from "./components/Navbar"
+import Footer from "./components/Footer"
+
+import HomePage from "./pages/navbar/HomePage"
+import CatalogPage from "./pages/navbar/CatalogPage"
+import AboutPage from "./pages/navbar/AboutPage"
+import ContactPage from "./pages/navbar/ContactPage"
+
+import ProductDetailPage from "./pages/ProductDetailPage"
+import CartPage from "./pages/CartPage"
+import CheckoutPage from "./pages/CheckoutPage"
+import PaymentPage from "./pages/PaymentPage"
+
+import { LoginPage, RegisterPage } from "./pages/AuthPages"
+import VerifyOtpPage from "./pages/auth/VerifyOtpPage"
+import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage"
+import ResetPasswordPage from "./pages/auth/ResetPasswordPage"
+
+import DashboardPage from "./pages/navbar/profil/DashboardPage"
+import AdminPage from "./pages/AdminPage"
+
+import { apiFetch } from "./api/client"
+import {
+  clearAuthSession,
+  getAuthSessionExpiresAt,
+  getAuthToken,
+} from "./auth/session"
 
 /* =========================================================
    TYPES & KONSTANTA
@@ -42,35 +55,41 @@ export type Page =
   | "payment"
   | "login"
   | "register"
+  | "verify-otp"
+  | "forgot-password"
+  | "reset-password"
   | "dashboard"
-  | "admin";
+  | "admin"
 
 interface CartItem {
-  id: number;
-  product_id: number;
-  quantity: number;
-  subtotal: number;
+  id: number
+  product_id: number
+  quantity: number
+  subtotal: number
   product: {
-    id: number;
-    name: string;
-    price: string | number;
-    stock: number;
-    weight: number;
-    image?: string | null;
-    category?: { id: number; name: string };
+    id: number
+    name: string
+    price: string | number
+    stock: number
+    weight: number
+    image?: string | null
+    category?: {
+      id: number
+      name: string
+    }
     images?: {
-      id: number;
-      path: string;
-      url?: string;
-      is_primary?: boolean;
-    }[];
-  };
+      id: number
+      path: string
+      url?: string
+      is_primary?: boolean
+    }[]
+  }
 }
 
 interface CartAddProduct {
-  id: number;
-  name: string;
-  quantity?: number;
+  id: number
+  name: string
+  quantity?: number
 }
 
 const PATHS: Record<Exclude<Page, "product-detail">, string> = {
@@ -83,92 +102,136 @@ const PATHS: Record<Exclude<Page, "product-detail">, string> = {
   payment: "/pembayaran",
   login: "/login",
   register: "/register",
+  "verify-otp": "/verify-otp",
+  "forgot-password": "/forgot-password",
+  "reset-password": "/reset-password",
   dashboard: "/dashboard",
   admin: "/admin",
-};
+}
 
-const NO_NAV_PAGES: Page[] = ["login", "register", "admin"];
-const NO_FOOTER_PAGES: Page[] = ["cart", "checkout"];
+const NO_NAV_PAGES: Page[] = [
+  "login",
+  "register",
+  "verify-otp",
+  "forgot-password",
+  "reset-password",
+  "admin",
+]
+
+const NO_FOOTER_PAGES: Page[] = [
+  "cart",
+  "checkout",
+  "login",
+  "register",
+  "verify-otp",
+  "forgot-password",
+  "reset-password",
+]
 
 function getPageFromPath(pathname: string): Page {
-  const path = pathname.toLowerCase().replace(/\/$/, "") || "/";
+  const path = pathname.toLowerCase().replace(/\/$/, "") || "/"
 
-  if (path.startsWith("/produk/")) return "product-detail";
-  if (path.startsWith("/pembayaran/")) return "payment";
+  if (path.startsWith("/produk/")) return "product-detail"
+  if (path.startsWith("/pembayaran/")) return "payment"
 
-  const keys = Object.keys(PATHS) as (keyof typeof PATHS)[];
+  const keys = Object.keys(PATHS) as (keyof typeof PATHS)[]
 
-  return keys.find((key) => PATHS[key] === path) ?? "home";
+  return keys.find((key) => PATHS[key] === path) ?? "home"
 }
 
 function isCartAddProduct(value: unknown): value is CartAddProduct {
-  const p = value as Partial<CartAddProduct> | null;
+  const p = value as Partial<CartAddProduct> | null
 
   return (
     typeof p?.id === "number" &&
     typeof p.name === "string" &&
-    (p.quantity === undefined ||
-      (Number.isInteger(p.quantity) && p.quantity >= 1))
-  );
+    (
+      p.quantity === undefined ||
+      (Number.isInteger(p.quantity) && p.quantity >= 1)
+    )
+  )
 }
 
 /* =========================================================
    ROUTE GUARDS
 ========================================================= */
 
-const hasToken = () => !!localStorage.getItem("token");
+const hasToken = () => !!getAuthToken()
 
-function ProtectedRoute({ adminOnly = false }: { adminOnly?: boolean }) {
-  const location = useLocation();
+function ProtectedRoute({
+  adminOnly = false,
+}: {
+  adminOnly?: boolean
+}) {
+  const location = useLocation()
 
   const [status, setStatus] = useState<
     "checking" | "allowed" | "unauthenticated" | "forbidden"
-  >(hasToken() ? "checking" : "unauthenticated");
+  >(hasToken() ? "checking" : "unauthenticated")
 
   useEffect(() => {
     if (!hasToken()) {
-      setStatus("unauthenticated");
-      return;
+      setStatus("unauthenticated")
+      return
     }
 
-    apiFetch<{ data: { user: { role: string } } }>("/auth/me")
+    let active = true
+
+    apiFetch<{
+      data: {
+        user: {
+          role: string
+        }
+      }
+    }>("/auth/me")
       .then(({ data }) => {
-        localStorage.setItem("user", JSON.stringify(data.user));
+        if (!active) return
 
-        const isAdmin = data.user.role?.toLowerCase() === "admin";
+        localStorage.setItem("user", JSON.stringify(data.user))
 
-        setStatus(adminOnly && !isAdmin ? "forbidden" : "allowed");
+        const isAdmin =
+          data.user.role?.toLowerCase() === "admin"
+
+        setStatus(
+          adminOnly && !isAdmin ? "forbidden" : "allowed",
+        )
       })
       .catch(() => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        setStatus("unauthenticated");
-      });
-  }, [adminOnly, location.pathname]);
+        if (!active) return
+
+        clearAuthSession()
+
+        setStatus("unauthenticated")
+      })
+
+    return () => {
+      active = false
+    }
+  }, [adminOnly, location.pathname])
 
   if (status === "checking") {
-    return (
-      <div className="app-loading">
-        Memuat...
-      </div>
-    );
+    return <div className="app-loading">Memuat...</div>
   }
 
-  if (status === "allowed") return <Outlet />;
+  if (status === "allowed") {
+    return <Outlet />
+  }
 
-  return status === "forbidden" ? (
-    <Navigate to="/" replace />
-  ) : (
+  if (status === "forbidden") {
+    return <Navigate to="/" replace />
+  }
+
+  return (
     <Navigate
       to="/login"
       replace
       state={{ from: location.pathname }}
     />
-  );
+  )
 }
 
 function GuestRoute() {
-  return hasToken() ? <Navigate to="/" replace /> : <Outlet />;
+  return hasToken() ? <Navigate to="/" replace /> : <Outlet />
 }
 
 /* =========================================================
@@ -179,22 +242,15 @@ function Toast({
   message,
   visible,
 }: {
-  message: string;
-  visible: boolean;
+  message: string
+  visible: boolean
 }) {
   return (
-    <div
-      className={`app-toast ${visible ? "app-toast-visible" : ""}`}
-    >
-      <div className="app-toast-icon">
-        ✓
-      </div>
-
-      <span className="app-toast-message">
-        {message}
-      </span>
+    <div className={`app-toast ${visible ? "app-toast-visible" : ""}`}>
+      <div className="app-toast-icon">✓</div>
+      <span className="app-toast-message">{message}</span>
     </div>
-  );
+  )
 }
 
 /* =========================================================
@@ -202,74 +258,98 @@ function Toast({
 ========================================================= */
 
 function AppContent() {
-  const routerNavigate = useNavigate();
-  const location = useLocation();
+  const routerNavigate = useNavigate()
+  const location = useLocation()
 
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([])
+
   const [toast, setToast] = useState({
     message: "",
     visible: false,
-  });
+  })
 
-  const currentPage = getPageFromPath(location.pathname);
+  useEffect(() => {
+    const expiresAt = getAuthSessionExpiresAt()
+    if (expiresAt === null) return
 
-  const showNav = !NO_NAV_PAGES.includes(currentPage);
+    const logout = () => {
+      clearAuthSession()
+      setCart([])
+      routerNavigate("/login", { replace: true })
+    }
+
+    const timer = window.setTimeout(
+      logout,
+      Math.max(0, expiresAt - Date.now()),
+    )
+
+    return () => window.clearTimeout(timer)
+  }, [location.pathname, routerNavigate])
+
+  const currentPage = getPageFromPath(location.pathname)
+
+  const showNav = !NO_NAV_PAGES.includes(currentPage)
 
   const cartCount = cart.reduce(
     (sum, item) => sum + item.quantity,
-    0
-  );
+    0,
+  )
 
   /* Memuat keranjang */
 
   useEffect(() => {
     async function loadInitialCart() {
-      if (!hasToken()) return;
+      if (!hasToken()) {
+        setCart([])
+        return
+      }
 
       try {
         const response = await apiFetch<{
-          data?: { items?: CartItem[] };
-        }>("/cart");
+          data?: {
+            items?: CartItem[]
+          }
+        }>("/cart")
 
-        setCart(response.data?.items ?? []);
+        setCart(response.data?.items ?? [])
       } catch (error) {
-        console.error("Gagal memuat keranjang awal:", error);
+        console.error("Gagal memuat keranjang awal:", error)
       }
     }
 
-    loadInitialCart();
-  }, [location.pathname]);
+    void loadInitialCart()
+  }, [location.pathname])
 
   /* Toast timer */
 
   useEffect(() => {
-    if (!toast.visible) return;
+    if (!toast.visible) return
 
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setToast((prev) => ({
         ...prev,
         visible: false,
-      }));
-    }, 3000);
+      }))
+    }, 3000)
 
-    return () => clearTimeout(timer);
-  }, [toast]);
+    return () => window.clearTimeout(timer)
+  }, [toast])
 
   const showToast = (message: string) => {
     setToast({
       message,
       visible: true,
-    });
-  };
+    })
+  }
 
   /* Navigasi */
 
   const navigate = (page: Page, data?: unknown) => {
     const { id, orderId, categoryId } = (data ?? {}) as {
-      id?: number;
-      orderId?: number;
-      categoryId?: number;
-    };
+      id?: number
+      orderId?: number
+      categoryId?: number
+    }
 
     const target =
       page === "product-detail"
@@ -278,31 +358,31 @@ function AppContent() {
           ? orderId && `/pembayaran/${orderId}`
           : page === "catalog" && categoryId
             ? `${PATHS.catalog}?kategori=${categoryId}`
-            : PATHS[page];
+            : PATHS[page]
 
-    if (!target) return;
+    if (!target) return
 
-    routerNavigate(target);
+    routerNavigate(target)
 
     window.scrollTo({
       top: 0,
       behavior: "smooth",
-    });
-  };
+    })
+  }
 
   /* Tambah ke keranjang */
 
   const addToCart = async (
-    product: unknown
+    product: unknown,
   ): Promise<boolean> => {
     if (!hasToken()) {
-      navigate("login");
-      return false;
+      navigate("login")
+      return false
     }
 
     if (!isCartAddProduct(product)) {
-      showToast("Data produk tidak valid.");
-      return false;
+      showToast("Data produk tidak valid.")
+      return false
     }
 
     try {
@@ -312,34 +392,36 @@ function AppContent() {
           product_id: product.id,
           quantity: product.quantity ?? 1,
         }),
-      });
+      })
 
       const response = await apiFetch<{
-        data?: { items?: CartItem[] };
-      }>("/cart");
+        data?: {
+          items?: CartItem[]
+        }
+      }>("/cart")
 
-      setCart(response.data?.items ?? []);
+      setCart(response.data?.items ?? [])
 
       const name =
         product.name.length > 28
           ? `${product.name.slice(0, 28)}...`
-          : product.name;
+          : product.name
 
-      showToast(`${name} ditambahkan ke keranjang`);
+      showToast(`${name} ditambahkan ke keranjang`)
 
-      return true;
+      return true
     } catch (error) {
-      console.error("Gagal menambahkan ke keranjang:", error);
+      console.error("Gagal menambahkan ke keranjang:", error)
 
       showToast(
         error instanceof Error
           ? error.message
-          : "Gagal menambahkan ke keranjang."
-      );
+          : "Gagal menambahkan ke keranjang.",
+      )
 
-      return false;
+      return false
     }
-  };
+  }
 
   /* =========================================================
      RENDER
@@ -364,6 +446,8 @@ function AppContent() {
         }
       >
         <Routes>
+          {/* PUBLIC PAGES */}
+
           <Route
             path="/"
             element={
@@ -404,7 +488,7 @@ function AppContent() {
             element={<ContactPage navigate={navigate} />}
           />
 
-          {/* Guest routes */}
+          {/* AUTHENTICATION / GUEST PAGES */}
 
           <Route element={<GuestRoute />}>
             <Route
@@ -416,9 +500,24 @@ function AppContent() {
               path="/register"
               element={<RegisterPage navigate={navigate} />}
             />
+
+            <Route
+              path="/verify-otp"
+              element={<VerifyOtpPage />}
+            />
+
+            <Route
+              path="/forgot-password"
+              element={<ForgotPasswordPage />}
+            />
+
+            <Route
+              path="/reset-password"
+              element={<ResetPasswordPage />}
+            />
           </Route>
 
-          {/* Protected routes */}
+          {/* PROTECTED USER PAGES */}
 
           <Route element={<ProtectedRoute />}>
             <Route
@@ -454,7 +553,7 @@ function AppContent() {
             />
           </Route>
 
-          {/* Admin routes */}
+          {/* ADMIN PAGES */}
 
           <Route element={<ProtectedRoute adminOnly />}>
             <Route
@@ -462,6 +561,8 @@ function AppContent() {
               element={<AdminPage navigate={navigate} />}
             />
           </Route>
+
+          {/* NOT FOUND */}
 
           <Route
             path="*"
@@ -479,7 +580,7 @@ function AppContent() {
         visible={toast.visible}
       />
     </div>
-  );
+  )
 }
 
 /* =========================================================
@@ -491,5 +592,5 @@ export default function App() {
     <BrowserRouter>
       <AppContent />
     </BrowserRouter>
-  );
+  )
 }

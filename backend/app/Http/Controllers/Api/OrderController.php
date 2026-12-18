@@ -33,6 +33,7 @@ class OrderController extends Controller
                 'items.product.images',
                 'shippingMethod',
                 'payment',
+                'reviews:id,order_id,product_id',
             ]);
 
         if ($request->filled('status')) {
@@ -65,11 +66,11 @@ class OrderController extends Controller
         $validated = $request->validate([
             'address_id' => ['required', 'exists:addresses,id'],
             'shipping_method_id' => ['required', 'exists:shipping_methods,id'],
-            'tipe_layanan' => ['required', 'in:reguler,cargo'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
         $user = $request->user();
+        $serviceType = 'reguler';
 
         if (! filled(config('services.midtrans.server_key'))) {
             return response()->json([
@@ -103,7 +104,7 @@ class OrderController extends Controller
                 $address->regency_code,
                 $address->district_code,
                 $address->village_code,
-                $validated['tipe_layanan']
+                $serviceType
             );
         } catch (LocationCatalogUnavailable $exception) {
             Log::error('Tidak dapat memvalidasi wilayah alamat ketika membuat pesanan.', [
@@ -144,7 +145,7 @@ class OrderController extends Controller
         $cartItems = $cart->items()->with('product')->get();
 
         try {
-            $order = DB::transaction(function () use ($user, $address, $shippingMethod, $quote, $quotes, $cart, $cartItems, $validated) {
+            $order = DB::transaction(function () use ($user, $address, $shippingMethod, $quote, $quotes, $cart, $cartItems, $validated, $serviceType) {
                 $subtotal = 0;
                 $orderItemsData = [];
 
@@ -179,7 +180,7 @@ class OrderController extends Controller
                     ];
                 }
 
-                $metrics = $quotes->parcelMetrics($cartItems, $validated['tipe_layanan']);
+                $metrics = $quotes->parcelMetrics($cartItems, $serviceType);
                 $shippingCost = $quotes->pricing($quote, $subtotal, $metrics['billable_weight'])['cost'];
                 $grandTotal = $subtotal + $shippingCost;
 
@@ -190,7 +191,7 @@ class OrderController extends Controller
                     'user_id' => $user->id,
                     'address_id' => $address->id,
                     'shipping_method_id' => $shippingMethod->id,
-                    'shipping_service_type' => $validated['tipe_layanan'],
+                    'shipping_service_type' => $serviceType,
                     'order_number' => $orderNumber,
                     'subtotal' => $subtotal,
                     'shipping_cost' => $shippingCost,

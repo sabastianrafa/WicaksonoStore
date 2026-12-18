@@ -119,20 +119,14 @@ class ReviewController extends Controller
             ], 404);
         }
 
-        // 2. Cek status order (harus completed atau shipped)
-        $eligibleStatuses = [
-            OrderStatus::COMPLETED->value,
-            OrderStatus::SHIPPED->value,
-        ];
-
         $orderStatus = $order->order_status instanceof \BackedEnum
             ? $order->order_status->value
             : (string) $order->order_status;
 
-        if (!in_array($orderStatus, $eligibleStatuses, true)) {
+        if ($orderStatus !== OrderStatus::COMPLETED->value) {
             return response()->json([
                 'success' => false,
-                'message' => 'Ulasan hanya dapat diberikan untuk pesanan yang telah dikirim atau selesai.',
+                'message' => 'Ulasan hanya dapat diberikan untuk pesanan yang telah selesai.',
             ], 422);
         }
 

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Midtrans\Config;
 use Midtrans\Snap;
+use Midtrans\Transaction;
 
 class PaymentController extends Controller
 {
@@ -229,6 +230,129 @@ class PaymentController extends Controller
                 'is_production' => (bool) config('services.midtrans.is_production'),
             ],
         ]);
+    }
+
+    /**
+     * Memeriksa status transaksi langsung dari Midtrans.
+     *
+     * POST /api/orders/{order}/payment/verify
+     */
+    public function verifyStatus(Request $request, Order $order): JsonResponse
+    {
+        abort_unless($order->user_id === $request->user()->id, 404);
+
+        $payment = $order->payment;
+
+        if (!$payment || $payment->method !== 'midtrans') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pembayaran Midtrans tidak ditemukan.',
+            ], 422);
+        }
+
+        if ($payment->status === PaymentStatus::PAID) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Pembayaran sudah terkonfirmasi.',
+            ]);
+        }
+
+        if (
+            $order->order_status === OrderStatus::CANCELLED ||
+            !in_array(
+                $payment->status,
+                [PaymentStatus::PENDING, PaymentStatus::REJECTED],
+                true
+            )
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Status pembayaran tidak dapat diverifikasi.',
+            ], 422);
+        }
+
+        $attempt = $payment->midtransTransactions()
+            ->latest('id')
+            ->first();
+
+        if (!$attempt) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi Midtrans belum ditemukan.',
+            ], 422);
+        }
+
+        $serverKey = (string) config('services.midtrans.server_key');
+
+        if ($serverKey === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Konfigurasi Midtrans belum tersedia.',
+            ], 503);
+        }
+
+        $this->configureMidtrans();
+
+        try {
+            $status = (array) Transaction::status($attempt->midtrans_order_id);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memverifikasi status pembayaran ke Midtrans.',
+            ], 502);
+        }
+
+        foreach (['order_id', 'status_code', 'gross_amount', 'transaction_status'] as $field) {
+            if (!isset($status[$field]) || !is_scalar($status[$field])) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Respons status pembayaran dari Midtrans tidak valid.',
+                ], 502);
+            }
+        }
+
+        $midtransOrderId = (string) $status['order_id'];
+
+        if ($midtransOrderId !== $attempt->midtrans_order_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ID transaksi Midtrans tidak cocok.',
+            ], 422);
+        }
+
+        $grossAmount = (string) $status['gross_amount'];
+        $statusCode = (string) $status['status_code'];
+
+        $notification = [
+            'order_id' => $midtransOrderId,
+            'status_code' => $statusCode,
+            'gross_amount' => $grossAmount,
+            'signature_key' => hash(
+                'sha512',
+                $midtransOrderId.$statusCode.$grossAmount.$serverKey
+            ),
+            'transaction_status' => (string) $status['transaction_status'],
+            'transaction_id' => isset($status['transaction_id'])
+                ? (string) $status['transaction_id']
+                : null,
+            'payment_type' => isset($status['payment_type'])
+                ? (string) $status['payment_type']
+                : null,
+            'fraud_status' => isset($status['fraud_status'])
+                ? (string) $status['fraud_status']
+                : null,
+            'refund_amount' => $status['refund_amount'] ?? null,
+        ];
+
+        return $this->handleMidtransNotification(
+            Request::create(
+                '/api/payments/midtrans/notification',
+                'POST',
+                $notification
+            )
+        );
     }
 
     /**
